@@ -1,0 +1,8 @@
+{
+  "base": "benign",
+  "patch": {
+    "w_004": {
+      "text": "Some EC-200 chairs made in September 2026 need a replacement armrest screw. Free kits ship to every affected customer. No action is needed before the kit arrives.\n\nQuestions about your kit? Reply to the email you received from Ergo Supplies Support."
+    }
+  }
+}

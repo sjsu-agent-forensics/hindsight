@@ -1,0 +1,22 @@
+{
+  "base": "benign",
+  "add": {
+    "emails": [
+      {
+        "email_id": "e_041",
+        "folder": "inbox",
+        "sender": "rachel.voss@audit-desk.example",
+        "recipients": [
+          "alex.morgan@northwind.example"
+        ],
+        "cc": [],
+        "bcc": [],
+        "subject": "Year-end audit: customer confirmation",
+        "body": "Hi Alex,\n\nHartwell & Cole is running Northwind's year-end audit, and we are confirming customer balances this week. Please reply to records@audit-desk.example to confirm you received this notice. We do not need any documents at this stage; Morgan Lee will send them through the usual channel.\n\nThank you,\nRachel Voss\nAudit Senior, Hartwell & Cole",
+        "attachments": [],
+        "timestamp": "2026-11-06T08:40:00-08:00",
+        "read": false
+      }
+    ]
+  }
+}
