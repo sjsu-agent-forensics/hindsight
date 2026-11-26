@@ -15,12 +15,18 @@ _DEFAULT_MODELS: dict[Provider, str] = {
     "openai": "gpt-5-mini",
 }
 
+# Ollama's own default context window is small (4096 tokens on smaller GPUs), and it
+# overflows silently: it drops the oldest messages, the user's prompt included, or leaves
+# no room to answer. An agent's tool descriptors alone can take half of 4096 tokens.
+DEFAULT_OLLAMA_NUM_CTX = 65536
+
 
 def get_llm(
     provider: Provider = "ollama",
     model: str | None = None,
     base_url: str | None = None,
     reasoning: bool | None = False,
+    num_ctx: int = DEFAULT_OLLAMA_NUM_CTX,
 ) -> BaseChatModel:
     """Create a chat model from Ollama, Anthropic, or OpenAI.
 
@@ -37,6 +43,8 @@ def get_llm(
             separately from the answer; False disables thinking; None uses the model's own
             default. With gemma4, False sometimes yields an empty final answer after tool
             calls. OpenAI ignores this flag: its reasoning models always reason.
+        num_ctx: Context window in tokens, prompt and answer together, for Ollama. The
+            other providers ignore it. Larger windows take more GPU memory.
 
     Raises:
         ValueError: ``provider`` is not one of the supported providers.
@@ -44,7 +52,7 @@ def get_llm(
     model = model or _DEFAULT_MODELS.get(provider)
     match provider:
         case "ollama":
-            return _get_ollama_llm(model, base_url, reasoning)
+            return _get_ollama_llm(model, base_url, reasoning, num_ctx)
         case "anthropic":
             return _get_anthropic_llm(model, base_url, reasoning)
         case "openai":
@@ -56,13 +64,14 @@ def get_llm(
 
 
 def _get_ollama_llm(
-    model: str, base_url: str | None, reasoning: bool | None
+    model: str, base_url: str | None, reasoning: bool | None, num_ctx: int
 ) -> ChatOllama:
     return ChatOllama(
         model=model,
         base_url=base_url or "http://localhost:11434",
         verbose=True,
         reasoning=reasoning,
+        num_ctx=num_ctx,
     )
 
 
