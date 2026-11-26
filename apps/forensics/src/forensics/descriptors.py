@@ -38,8 +38,13 @@ class Descriptor:
 
     @property
     def node_id(self) -> str:
-        """Return the id of this descriptor's graph node: one node per server, tool and hash."""
-        return f"descriptor:{self.server}/{self.tool}@{self.sha256[:12]}"
+        """Return the id of this descriptor's graph node."""
+        return descriptor_node_id(self.server, self.tool, self.sha256)
+
+
+def descriptor_node_id(server: str, tool: str, sha256: str) -> str:
+    """Return the graph node id for one server, tool and descriptor hash."""
+    return f"descriptor:{server}/{tool}@{sha256[:12]}"
 
 
 def descriptor_sha256(descriptor: dict[str, Any]) -> str:

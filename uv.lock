@@ -456,6 +456,7 @@ source = { editable = "apps/forensics" }
 dependencies = [
     { name = "hindsight-core" },
     { name = "networkx" },
+    { name = "provenance" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "trace-schema" },
@@ -470,6 +471,7 @@ dev = [
 requires-dist = [
     { name = "hindsight-core", editable = "packages/hindsight-core" },
     { name = "networkx", specifier = ">=3.4" },
+    { name = "provenance", editable = "packages/provenance" },
     { name = "pydantic", specifier = ">=2.10" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "trace-schema", editable = "packages/trace-schema" },

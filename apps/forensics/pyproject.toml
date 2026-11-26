@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
     "hindsight-core",
     "networkx>=3.4",
+    "provenance",
     "pydantic>=2.10",
     "pyyaml>=6.0",
     "trace-schema",
@@ -24,6 +25,7 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 hindsight-core = { workspace = true }
+provenance = { workspace = true }
 trace-schema = { workspace = true }
 
 [dependency-groups]

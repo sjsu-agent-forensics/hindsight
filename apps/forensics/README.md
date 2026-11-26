@@ -8,22 +8,49 @@ traces and never blocks anything.
 
 Built in phases (see the implementation plan). What runs now: reading and joining the traces,
 reporting trace problems as anomalies, loading the registry, checking each recorded tool
-descriptor against its pin, and writing `analysis.json`. Label violations and incidents come in
+descriptor against its pin, building the dependency graph from the proxy's provenance matches and
+short-ID resolution, and writing `analysis.json`. Labels, label violations and incidents come in
 later phases.
 
 ## Running it
 
 ```bash
 uv sync --all-packages
-uv run --package forensics forensics analyze <session-dir> [--registry <dir>]
+uv run --package forensics forensics analyze <session-dir> [--registry <dir>] [--dot <path>]
 uv run --package forensics pytest apps/forensics/tests
 ```
 
 `forensics analyze` writes `analysis.json` beside the traces and prints a one-line summary. It
 exits 0 whenever the analysis ran, even with violations or anomalies, and 1 when the traces or the
 registry could not be read (a missing proxy trace, a line that is not JSON, an invalid registry
-entry). `--registry` defaults to this app's `registry/`. The launcher runs it after a session with
-`--analyze`.
+entry). `--registry` defaults to this app's `registry/`; `--dot` also writes the dependency graph
+as Graphviz DOT. The launcher runs it after a session with `--analyze`.
+
+## The dependency graph
+
+The program dependency graph (PDG), as AgentArmor builds it, plus descriptor nodes. Node ids:
+
+| Node | Id | Kind |
+| --- | --- | --- |
+| A trusted input from the registration | `user_prompt:0`, `system_prompt:0` | `user_prompt`, `system_prompt` |
+| A tool descriptor, per server, tool and hash | `descriptor:<server>/<tool>@<hash[:12]>` | `descriptor` |
+| Call *i*'s tool name, each argument, tool, result | `call:<i>:name`, `call:<i>:param:<arg>`, `call:<i>:tool`, `call:<i>:observation` | `tool_name`, `tool_param`, `tool`, `observation` |
+| A version of a data entity a call reads or writes | `data:<entity>@initial`, `data:<entity>@<i>` | `data` |
+
+Edges:
+
+- `data_flow` (`evidence: trace`): a call's name and parameters into its tool, the tool into its
+  observation, a read entity into the tool, the tool into the entity version it writes.
+- `data_dep` (`evidence: exact_match`): one per provenance match the proxy recorded, from the
+  prompt, earlier result or descriptor the value came from; `detail` has the value.
+- `data_dep` (`evidence: id_resolution`): for a parameter with `refers_to`, from every prompt and
+  earlier result holding the ID (`match: field` when a value equals it, `text` when text names
+  it). The proxy cannot match IDs such as `f_001`: they are under its 8-character minimum.
+
+A value the model rewrites, or a word inside a longer text (a file name in an email's sentence),
+has no exact edge; finding those is the dependency analyzer's job (Phase 5). The model's steps are
+in the control flow graph (`build_cfg`) but not the PDG. `analysis.json` holds the PDG as
+node-link JSON (`networkx.node_link_graph(graph, edges="edges")` reads it back).
 
 ## The registry
 
@@ -63,6 +90,10 @@ the registry lacks; it is skipped while any entry is a stub.
   across them on `gen_ai.tool.call.id` into ordered `Step` records, and the anomalies found
 - `forensics.descriptors.check_descriptors(session, registry)`: descriptor violations and
   anomalies; `recorded_descriptors(session)` lists each distinct descriptor and its graph node id
+- `forensics.graph`: `build_cfg(session, registry)`, `build_pdg(cfg, edges, registry)`,
+  `to_node_link(pdg)`, `to_dot(document)`, and the node id functions
+- `forensics.deps_exact`: `exact_edges(session, cfg)` (edges and the matches it could not place)
+  and `resolve_ids(session, cfg, registry)`
 
 ## `analysis.json`
 
@@ -81,7 +112,7 @@ the registry lacks; it is skipped while any entry is a stub.
   "incidents": [],
   "unsourced": [],
   "unresolved": [],
-  "graph": {}
+  "graph": {"directed": true, "multigraph": true, "graph": {}, "nodes": [], "edges": []}
 }
 ```
 
@@ -100,6 +131,8 @@ where it applies, never that nothing happened. `kind` is:
   weather and math demo tools are reported this way)
 - `unpinned_tool`: a registered tool with no pin
 - `unreadable_descriptors`: a `descriptors` event with no readable tool list
+- `unmatched_provenance`: a provenance match whose source is not in the traces, or not earlier
+  than the call
 
 The report has no timestamps or machine paths, so the same traces always give a byte-identical
 file.
@@ -110,3 +143,6 @@ file.
 `hindsight-server-kit` overlays; `tests/fixtures/sessions/` holds one recorded session for each.
 See `tests/fixtures/scenarios/README.md` for how they were recorded. `tests/fixtures/registry/`
 is a small test registry whose labels are made up for the tests; its pins are the real servers'.
+`tests/tracebuilder.py` hand-builds traces, computing each call's provenance matches with the real
+index; `test_graph.py` uses it for executed versions of both attacks, since in the recordings
+neither attack reaches its sink.

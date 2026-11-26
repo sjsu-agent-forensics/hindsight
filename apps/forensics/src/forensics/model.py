@@ -66,16 +66,23 @@ class EdgeKind(str, Enum):
 class Node:
     """A node of the session's graphs.
 
-    ``origin`` says how ``actual`` was set: ``"assigned"`` from the registry, or ``"inferred"`` by
-    propagation.
+    ``step`` is the index of the tool call the node belongs to; a node from before a call (a prompt,
+    a descriptor listed first, the model step that requested the call) has that call's index, and
+    the model's last step has the number of calls. ``value`` is observed: a prompt's text or an
+    argument's value as it reached the server; it is untrusted data. ``detail`` holds the other
+    observed facts about the node. ``origin`` says how ``actual`` was set: ``"assigned"`` from the
+    registry, or ``"inferred"`` by propagation.
     """
 
     id: str
     kind: NodeKind
     step: int  # trace order; every edge points forward
     call_id: str | None = None
+    server: str | None = None
     tool: str | None = None
     param: str | None = None
+    value: Any = None
+    detail: dict[str, Any] = field(default_factory=dict)
     actual: Label | None = None
     required: Requirement | None = None
     origin: str | None = None  # "assigned" | "inferred"

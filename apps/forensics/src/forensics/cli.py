@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from forensics import IntakeError, RegistryError, Settings, analyze, write_report
+from forensics.graph import to_dot
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -26,6 +27,9 @@ def main(argv: list[str] | None = None) -> int:
         metavar="DIR",
         help="the registry directory (default: the app's registry/)",
     )
+    analyze_command.add_argument(
+        "--dot", type=Path, metavar="PATH", help="also write the dependency graph as Graphviz DOT"
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -34,6 +38,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"forensics: {error}", file=sys.stderr)
         return 1
     path = write_report(analysis, args.session_dir)
+    if args.dot is not None:
+        args.dot.write_text(to_dot(analysis.graph), encoding="utf-8")
     print(
         f"session {analysis.session_id}: {len(analysis.violations)} violations, "
         f"{len(analysis.incidents)} incidents, {len(analysis.anomalies)} anomalies -> {path}"
