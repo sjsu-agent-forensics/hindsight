@@ -79,8 +79,8 @@ def test_a_deleted_trace_line_is_an_anomaly_not_an_error(tmp_path):
     assert all(a.kind == "trace_check" for a in session.anomalies)
     assert any("not numbered" in m for m in messages)
     assert any("tool_result events" in m for m in messages)
-    [step] = session.steps
-    assert step.tool_result is None and step.response is not None
+    assert session.steps
+    assert all(s.tool_result is None and s.response is not None for s in session.steps)
 
 
 def test_a_call_the_agent_never_recorded_is_still_a_step(tmp_path):

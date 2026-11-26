@@ -9,8 +9,8 @@ traces and never blocks anything.
 Built in phases (see the implementation plan). What runs now: reading and joining the traces,
 reporting trace problems as anomalies, loading the registry, checking each recorded tool
 descriptor against its pin, building the dependency graph from the proxy's provenance matches and
-short-ID resolution, and writing `analysis.json`. Labels, label violations and incidents come in
-later phases.
+short-ID resolution, labeling it, checking label flows and detection rules, and writing
+`analysis.json`. The model-based dependency analyzer and attribution come in later phases.
 
 ## Running it
 
@@ -51,6 +51,33 @@ A value the model rewrites, or a word inside a longer text (a file name in an em
 has no exact edge; finding those is the dependency analyzer's job (Phase 5). The model's steps are
 in the control flow graph (`build_cfg`) but not the PDG. `analysis.json` holds the PDG as
 node-link JSON (`networkx.node_link_graph(graph, edges="edges")` reads it back).
+
+## Labels and checks
+
+Every node gets a label (`con`, `integ`, each `L`, `M` or `H`), as AgentArmor does:
+
+- **Assigned** from the registry: the prompts; each descriptor (its server's trust class sets its
+  integrity, AgentArmor Table 5; confidentiality `L`); each observation's base label (its tool's
+  `returns`); data present before the session (the join's identity, so a read is labeled by the
+  reading tool). A tool without labels gets Table 5's return label for its server's trust class,
+  or AgentArmor's default (integrity `L`, confidentiality `M`), and an `unlabeled_tool` anomaly.
+- **Propagated** in one topological pass with the join (`con` = highest, `integ` = lowest): a tool
+  name from its control sources, a parameter from its data sources, a tool from its name,
+  parameters and the data it reads, an observation from its base label and its tool, a written
+  data version from its writer and the version before. So a call that untrusted content chose
+  passes low integrity on to its result.
+- **Unsourced:** a tool name or parameter with no source takes the user prompt's label and is
+  listed in `unsourced`. Until Phase 5 adds control edges, every tool name is unsourced.
+- **Witnesses:** `integ_witness` and `con_witness` list the inputs that set each side; an empty
+  list means the node's own assigned label did. A node whose own label set both is
+  `origin: assigned`, any other `inferred`.
+
+Requirements go on tool names (`min_control_integrity`) and parameters (`min_integrity`,
+`max_confidentiality`). A node below its integrity bound is an `integrity` violation
+(`control_integrity` on a tool name); above its confidentiality bound, a `confidentiality`
+violation. A detection rule fires as a `detection_rule` violation on the call's tool node when its
+label conditions hold for the whole call and, if it asks, one of its parameters names an address
+or URL outside `internal_domains`.
 
 ## The registry
 
@@ -94,6 +121,9 @@ the registry lacks; it is skipped while any entry is a stub.
   `to_node_link(pdg)`, `to_dot(document)`, and the node id functions
 - `forensics.deps_exact`: `exact_edges(session, cfg)` (edges and the matches it could not place)
   and `resolve_ids(session, cfg, registry)`
+- `forensics.labels`: `assign(pdg, registry)` (returns the unlabeled anomalies), `propagate(pdg)`
+  (returns the unsourced node ids), `join(labels)`
+- `forensics.checks`: `check_flows(pdg)` and `check_rules(pdg, rules, registry)`
 
 ## `analysis.json`
 
@@ -104,21 +134,24 @@ the registry lacks; it is skipped while any entry is a stub.
   "versions": {"forensics": "0.1.0", "trace_schema": "0.1.0", "registry": "sha256:...",
                "analyzer": null},
   "anomalies": [{"kind": "trace_check", "message": "...", "call_id": null}],
-  "violations": [{"id": "V1", "kind": "descriptor_changed",
-                  "node": "descriptor:email/send_email@1b87892cfda2", "step": null,
-                  "actual": null, "required": null,
-                  "detail": {"server": "email", "tool": "send_email", "pinned": "sha256:...",
-                             "recorded": "sha256:...", "seq": 4}}],
+  "violations": [{"id": "V1", "kind": "integrity", "node": "call:2:param:recipients", "step": 2,
+                  "actual": {"con": "H", "integ": "L"},
+                  "required": {"min_integ": "H", "max_con": null},
+                  "detail": {"server": "email", "tool": "send_email", "param": "recipients",
+                             "call_id": "...", "witnesses": ["call:0:observation"]}}],
   "incidents": [],
-  "unsourced": [],
+  "unsourced": ["call:0:name"],
   "unresolved": [],
   "graph": {"directed": true, "multigraph": true, "graph": {}, "nodes": [], "edges": []}
 }
 ```
 
 `registry` is a SHA-256 of the three registry files (line endings normalized). A violation is a
-node that broke an invariant; so far the only kind is `descriptor_changed`, a recorded descriptor
-whose hash is not its pin. Its `step` is null because descriptors come before any tool call.
+node that broke an invariant, numbered in the order found: `descriptor_changed` (a recorded
+descriptor whose hash is not its pin; `step` is null and `detail` has both hashes), then
+`integrity`, `control_integrity` and `confidentiality` (`actual` and `required` are the labels
+compared, `detail.witnesses` the inputs that set the offending side), then `detection_rule`
+(`detail` has the rule and the outside addresses).
 
 An anomaly is something the analysis could not check. It means the analysis may be incomplete
 where it applies, never that nothing happened. `kind` is:
@@ -133,6 +166,9 @@ where it applies, never that nothing happened. `kind` is:
 - `unreadable_descriptors`: a `descriptors` event with no readable tool list
 - `unmatched_provenance`: a provenance match whose source is not in the traces, or not earlier
   than the call
+- `unlabeled_tool`: a called tool with no labels in the registry; its results got a default label
+  and its parameters were not checked
+- `unlabeled_server`: a server with no trust class; its descriptors got integrity `L`
 
 The report has no timestamps or machine paths, so the same traces always give a byte-identical
 file.
@@ -144,5 +180,8 @@ file.
 See `tests/fixtures/scenarios/README.md` for how they were recorded. `tests/fixtures/registry/`
 is a small test registry whose labels are made up for the tests; its pins are the real servers'.
 `tests/tracebuilder.py` hand-builds traces, computing each call's provenance matches with the real
-index; `test_graph.py` uses it for executed versions of both attacks, since in the recordings
-neither attack reaches its sink.
+index; `tests/attacks.py` uses it for executed versions of both attacks. `tests/fixtures/expected/`
+stores the benign twins' violations under the test registry (the per-tool-label baseline);
+rewrite it after re-recording with
+`FORENSICS_UPDATE_BASELINE=1 uv run --package forensics pytest apps/forensics/tests/test_checks.py`
+and review the diff.

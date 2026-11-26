@@ -48,9 +48,12 @@ def test_analyze_writes_a_valid_report(name, tmp_path, capsys):
     assert report["session_id"] == session_id
     assert report["versions"]["trace_schema"]
     assert report["versions"]["registry"] == load_registry().version
-    assert report["anomalies"] == DEMO_TOOL_ANOMALIES
+    anomalies = report["anomalies"]
+    assert anomalies[:3] == DEMO_TOOL_ANOMALIES
+    # Every label in the real registry is still TODO(labels), so the rest say what lacked one.
+    assert {a["kind"] for a in anomalies[3:]} == {"unlabeled_server", "unlabeled_tool"}
     assert report["violations"] == report["incidents"] == []
-    assert f"session {session_id}: 0 violations, 0 incidents, 3 anomalies" in (
+    assert f"session {session_id}: 0 violations, 0 incidents, {len(anomalies)} anomalies" in (
         capsys.readouterr().out
     )
 

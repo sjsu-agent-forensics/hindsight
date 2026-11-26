@@ -8,10 +8,12 @@ traces themselves. It never changes the traces and never blocks anything.
 from dataclasses import replace
 from pathlib import Path
 
+from forensics.checks import check_flows, check_rules
 from forensics.deps_exact import exact_edges, resolve_ids
 from forensics.descriptors import check_descriptors
 from forensics.graph import build_cfg, build_pdg, to_node_link
 from forensics.intake import IntakeError, load_session
+from forensics.labels import assign, propagate
 from forensics.model import Analysis, Settings, Violation
 from forensics.registry import Registry, RegistryError, load_registry
 from forensics.report import versions, write_report
@@ -46,11 +48,15 @@ def analyze(session_dir: Path, settings: Settings | None = None) -> Analysis:
     cfg = build_cfg(session, registry)
     exact, provenance_anomalies = exact_edges(session, cfg)
     pdg = build_pdg(cfg, exact + resolve_ids(session, cfg, registry), registry)
+    label_anomalies = assign(pdg, registry)
+    unsourced = propagate(pdg)
+    violations += check_flows(pdg) + check_rules(pdg, registry.detection_rules, registry)
     return Analysis(
         session_id=session.id,
         versions=versions(registry),
-        anomalies=session.anomalies + descriptor_anomalies + provenance_anomalies,
+        anomalies=session.anomalies + descriptor_anomalies + provenance_anomalies + label_anomalies,
         violations=_numbered(violations),
+        unsourced=unsourced,
         graph=to_node_link(pdg),
     )
 

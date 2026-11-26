@@ -159,10 +159,10 @@ class ToolEntry(_Entry):
 class DetectionRule(_Entry):
     """A predicate for a policy labels cannot express; it fires when every condition set holds.
 
-    The rule applies to the call's ``tool``; with ``params``, to those parameters' values. The
-    conditions are label bounds on the node (``integrity_at_most``, ``confidentiality_at_least``)
-    and ``outside_internal_domains``: a value names an address or URL outside ``internal_domains``.
-    Phase 4 evaluates them.
+    The label conditions (``integrity_at_most``, ``confidentiality_at_least``) apply to the whole
+    call of ``tool``: its tool node, which joins the name and every parameter.
+    ``outside_internal_domains`` holds when one of ``params`` (every parameter if none is named)
+    holds an address or URL outside ``internal_domains``. Evaluated by ``checks.check_rules``.
     """
 
     id: str

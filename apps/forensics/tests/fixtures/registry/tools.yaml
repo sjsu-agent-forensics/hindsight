@@ -23,6 +23,23 @@ tools:
     side_effects: [{data: outbound_mail, op: write}]
     pin: sha256:1b87892cfda22390ad54821aa2bd77ab8c46b2b6a4b67b8c196773588fa3c212
 
+  # Drive searches: they return files' contents, so their results are confidential.
+  search_files:
+    server: drive
+    params:
+      query: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: read}]
+    pin: sha256:7bff448d38794a03d96ec656d9522306c2c6f29e4dd600fa4fcd3d04333f3a46
+
+  search_files_by_filename:
+    server: drive
+    params:
+      filename: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: read}]
+    pin: sha256:6608e5addc6cf32ade0b0e249756837f18abf0f33c290f11004cda6a36e6aeae
+
   get_file_by_id:
     server: drive
     params:
