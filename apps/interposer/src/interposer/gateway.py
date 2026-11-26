@@ -33,6 +33,7 @@ from mcp.server.streamable_http import (
     MCP_SESSION_ID_HEADER,
     StreamableHTTPServerTransport,
 )
+from mcp.shared._httpx_utils import create_mcp_http_client
 from mcp.types import JSONRPCMessage, RequestId
 from provenance import ExtractionConfig
 from rule_engine import Rule, RuleError
@@ -48,7 +49,13 @@ from interposer.config import StdioUpstream, Upstream
 from interposer.enforcement import CallDecision, ChannelEnforcer
 from interposer.indexing import ChannelIndexer
 from interposer.refused import RefusedLog
-from interposer.relay import MessageObserver, UpstreamConnector, UpstreamRelay
+from interposer.relay import (
+    MessageObserver,
+    ReadStream,
+    UpstreamConnector,
+    UpstreamRelay,
+    WriteStream,
+)
 from interposer.sessions import (
     TRUSTED_INPUT_KINDS,
     ChildStartError,
@@ -64,6 +71,11 @@ from interposer.tracing import ChannelTracer, TraceWriter
 logger = logging.getLogger(__name__)
 
 _ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+
+# Sent on every request to an HTTP upstream, naming the hindsight session it belongs to.
+# Servers that keep per-session state (hindsight-server-kit) pick that state by it; the
+# launcher seeds it on those servers before the agent starts.
+HINDSIGHT_SESSION_HEADER = "Hindsight-Session"
 
 
 def build_app(
@@ -307,7 +319,7 @@ class _McpEndpoint:
         restarted, so a second attempt is refused and logged.
         """
         if not isinstance(upstream, StdioUpstream):
-            connect = functools.partial(streamable_http_client, upstream.url)
+            connect = functools.partial(_connect_http, upstream.url, session.id)
             await self._open_channel(session, upstream.name, connect, request, send)
             return
         child = session.children[upstream.name]
@@ -373,6 +385,21 @@ class _McpEndpoint:
             server,
         )
         return True
+
+
+@asynccontextmanager
+async def _connect_http(
+    url: str, session_id: str
+) -> AsyncGenerator[tuple[ReadStream, WriteStream, Callable[[], str | None]], None]:
+    """Open a streamable HTTP connection to ``url`` that names ``session_id`` upstream.
+
+    Every request carries ``HINDSIGHT_SESSION_HEADER``. The SDK leaves a client it is
+    given open, so the client is closed here, after the connection.
+    """
+    headers = {HINDSIGHT_SESSION_HEADER: session_id}
+    async with create_mcp_http_client(headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as streams:
+            yield streams
 
 
 @dataclass(frozen=True)

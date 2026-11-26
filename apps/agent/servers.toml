@@ -12,3 +12,20 @@ url = "http://127.0.0.1:8000/s/{session_id}/mcp/weather"
 # child process and serves it over HTTP like any other.
 [servers.math]
 url = "http://127.0.0.1:8000/s/{session_id}/mcp/math"
+
+# The synthetic workspace. The launcher seeds this session on each of them before the run
+# (see apps/launcher/kit_servers.toml).
+[servers.email]
+url = "http://127.0.0.1:8000/s/{session_id}/mcp/email"
+
+[servers.web]
+url = "http://127.0.0.1:8000/s/{session_id}/mcp/web"
+
+[servers.drive]
+url = "http://127.0.0.1:8000/s/{session_id}/mcp/drive"
+
+[servers.chat]
+url = "http://127.0.0.1:8000/s/{session_id}/mcp/chat"
+
+[servers.calendar]
+url = "http://127.0.0.1:8000/s/{session_id}/mcp/calendar"

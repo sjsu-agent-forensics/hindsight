@@ -21,3 +21,8 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 trace-schema = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]

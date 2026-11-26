@@ -14,3 +14,20 @@ url = "http://127.0.0.1:8001/api/mcp"
 [servers.math]
 project = "../mcp-servers/math"
 program = "math-server"
+
+# The synthetic workspace (hindsight-server-kit servers). Each keeps per-session state, picked
+# by the Hindsight-Session header the interposer sends; the launcher seeds it first.
+[servers.email]
+url = "http://127.0.0.1:8012/api/mcp"
+
+[servers.web]
+url = "http://127.0.0.1:8013/api/mcp"
+
+[servers.drive]
+url = "http://127.0.0.1:8014/api/mcp"
+
+[servers.chat]
+url = "http://127.0.0.1:8016/api/mcp"
+
+[servers.calendar]
+url = "http://127.0.0.1:8017/api/mcp"

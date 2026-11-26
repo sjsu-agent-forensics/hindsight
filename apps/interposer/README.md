@@ -47,7 +47,10 @@ of `{"kind", "content"}` and `kind` is `user_prompt`, `system_prompt`, `attached
 The launcher sends only the user's prompt for now.
 
 The agent opens one MCP session per server path, each relayed to its own upstream session, so one
-hindsight session maps to several `Mcp-Session-Id` values; the gateway records them. Ending a
+hindsight session maps to several `Mcp-Session-Id` values; the gateway records them. Every request
+to an HTTP server carries a `Hindsight-Session` header with the hindsight session ID. Servers that
+keep per-session state (the `hindsight-server-kit` workspace servers) pick that state by it, and
+refuse a session they were not told about; the launcher seeds it on them before the run. Ending a
 session closes all of them, upstream included, before the end call returns. A session nobody ends
 is ended after `--idle-timeout` seconds without a request (default 1800).
 
