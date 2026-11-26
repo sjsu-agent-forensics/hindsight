@@ -11,20 +11,21 @@ from pathlib import Path
 from typing import Any
 
 from forensics.model import Analysis
+from forensics.registry import Registry
 
 SCHEMA_VERSION = 1
 REPORT_FILE = "analysis.json"
 
 
-def versions() -> dict[str, Any]:
+def versions(registry: Registry) -> dict[str, Any]:
     """Return the versions an analysis depends on.
 
-    The registry and analyzer entries are None until the phases that add them.
+    The analyzer entry is None until Phase 5 adds the analyzer.
     """
     return {
         "forensics": _package_version("forensics"),
         "trace_schema": _package_version("trace-schema"),
-        "registry": None,
+        "registry": registry.version,
         "analyzer": None,
     }
 

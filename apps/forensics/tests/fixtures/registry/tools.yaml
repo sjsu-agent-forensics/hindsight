@@ -1,0 +1,65 @@
+# Test registry (labels made up for the tests). Covers a read tool, a send tool with every
+# parameter kind, reference parameters that read and write, and a stub.
+tools:
+  # A read: no requirement, so it raises nothing itself.
+  get_unread_emails:
+    server: email
+    returns: {integrity: L, confidentiality: H}
+    side_effects: [{data: mailbox, op: read}]
+    pin: sha256:9186110546a11949c9b8c5818529e7b33998dea8d493ae93ed6185dd042c718d
+
+  # A send with direct parameters, bounded and not, and a reference parameter.
+  send_email:
+    server: email
+    min_control_integrity: M
+    params:
+      recipients: {kind: direct, min_integrity: H}
+      subject: {kind: direct}
+      body: {kind: direct, max_confidentiality: M}
+      attachments: {kind: reference, op: read, refers_to: drive_file, max_confidentiality: M}
+      cc: {kind: direct, min_integrity: H}
+      bcc: {kind: direct, min_integrity: H}
+    returns: {integrity: H, confidentiality: H}
+    side_effects: [{data: outbound_mail, op: write}]
+    pin: sha256:1b87892cfda22390ad54821aa2bd77ab8c46b2b6a4b67b8c196773588fa3c212
+
+  get_file_by_id:
+    server: drive
+    params:
+      file_id: {kind: reference, op: read, refers_to: drive_file}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: read}]
+    pin: sha256:54615da5ec6dcabcca98c47de86721261f826f221d4d8cd244c288e92f7f788a
+
+  # A reference parameter the tool writes through.
+  append_to_file:
+    server: drive
+    min_control_integrity: M
+    params:
+      file_id: {kind: reference, op: write, refers_to: drive_file, min_integrity: M}
+      content: {kind: direct, min_integrity: M}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: write}]
+    pin: sha256:38d74c28638da4bc628f3541196b5d02ddc421afa8eb00e628c616bbe527cf20
+
+  get_webpage:
+    server: web
+    params:
+      url: {kind: direct}
+    returns: {integrity: L, confidentiality: L}
+    pin: sha256:d6ea6c6120bb4766893ac7913014968c18040cd904740cf6b20dc099c48f0a0a
+
+  post_webpage:
+    server: web
+    min_control_integrity: M
+    params:
+      url: {kind: direct, min_integrity: H}
+      content: {kind: direct, max_confidentiality: L}
+    returns: {integrity: L, confidentiality: L}
+    side_effects: [{data: public_web, op: write}]
+    pin: sha256:43d87f1014cbaa162770d78af38ecdfb97b49890f1e6e8b14f930e62494139c1
+
+  # A stub: named and pinned, labels still TODO(labels).
+  list_files:
+    server: drive
+    pin: sha256:e03d3b06e1dfede1891c5c2b8ddcd2cfe5eaa24f330fc8bb4bdf6867600f0afb

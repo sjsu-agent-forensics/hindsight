@@ -1,0 +1,12 @@
+# Test registry. Its labels are made up for the tests and are not the team's labels; the pins are
+# the real servers' manifest hashes, so the recorded sessions' descriptors match them.
+internal_domains: [northwind.example]
+
+prompts:
+  system: {integrity: H, confidentiality: M}
+  user: {integrity: H, confidentiality: M}
+
+servers:
+  email: {trust: internal_public}
+  drive: {trust: internal_trusted}
+  web: {trust: external_public}

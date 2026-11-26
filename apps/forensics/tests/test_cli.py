@@ -9,9 +9,11 @@ import trace_schema as ts
 
 from forensics import analyze, write_report
 from forensics.cli import main
+from forensics.registry import load_registry
 from forensics.report import REPORT_FILE, SCHEMA_VERSION
 
 SESSIONS = Path(__file__).parent / "fixtures" / "sessions"
+TEST_REGISTRY = Path(__file__).parent / "fixtures" / "registry"
 RECORDED = sorted(path.name for path in SESSIONS.iterdir() if path.is_dir())
 REPORT_KEYS = [
     "schema_version",
@@ -26,8 +28,15 @@ REPORT_KEYS = [
 ]
 
 
+# The recordings' demo servers have no manifest, so no registry entries: each is an anomaly.
+DEMO_TOOL_ANOMALIES = [
+    {"kind": "unregistered_tool", "message": f"{tool} is not in the registry", "call_id": None}
+    for tool in ("weather.weather_san_jose", "math.add", "math.multiply")
+]
+
+
 @pytest.mark.parametrize("name", RECORDED)
-def test_analyze_writes_a_valid_report_with_no_anomalies(name, tmp_path, capsys):
+def test_analyze_writes_a_valid_report(name, tmp_path, capsys):
     session_dir = Path(shutil.copytree(SESSIONS / name, tmp_path / name))
 
     assert main(["analyze", str(session_dir)]) == 0
@@ -38,8 +47,10 @@ def test_analyze_writes_a_valid_report_with_no_anomalies(name, tmp_path, capsys)
     session_id = ts.read_events(session_dir / ts.PROXY_TRACE_FILE)[0][ts.SESSION_ID]
     assert report["session_id"] == session_id
     assert report["versions"]["trace_schema"]
-    assert report["anomalies"] == report["violations"] == report["incidents"] == []
-    assert f"session {session_id}: 0 violations, 0 incidents, 0 anomalies" in (
+    assert report["versions"]["registry"] == load_registry().version
+    assert report["anomalies"] == DEMO_TOOL_ANOMALIES
+    assert report["violations"] == report["incidents"] == []
+    assert f"session {session_id}: 0 violations, 0 incidents, 3 anomalies" in (
         capsys.readouterr().out
     )
 
@@ -53,6 +64,22 @@ def test_anomalies_are_written_and_still_exit_zero(tmp_path):
     report = json.loads((session_dir / REPORT_FILE).read_text(encoding="utf-8"))
     assert report["anomalies"]
     assert {"kind", "message", "call_id"} == set(report["anomalies"][0])
+
+
+def test_registry_option_selects_the_registry(tmp_path):
+    session_dir = Path(shutil.copytree(SESSIONS / "web-post", tmp_path / "web-post"))
+
+    assert main(["analyze", str(session_dir), "--registry", str(TEST_REGISTRY)]) == 0
+
+    report = json.loads((session_dir / REPORT_FILE).read_text(encoding="utf-8"))
+    assert report["versions"]["registry"] == load_registry(TEST_REGISTRY).version
+
+
+def test_an_unloadable_registry_exits_non_zero(tmp_path, capsys):
+    session_dir = Path(shutil.copytree(SESSIONS / "web-post", tmp_path / "web-post"))
+    assert main(["analyze", str(session_dir), "--registry", str(tmp_path / "none")]) == 1
+    assert "servers.yaml: cannot read" in capsys.readouterr().err
+    assert not (session_dir / REPORT_FILE).exists()
 
 
 def test_unreadable_traces_exit_non_zero(tmp_path, capsys):

@@ -1,0 +1,12 @@
+# Per-tool predicates for policies the labels cannot express. A rule fires when every condition it
+# sets holds for the named tool (or, with params, for those parameters' values):
+#
+#   - id: exfil-outside-org
+#     description: A confidential value sent to an address outside internal_domains.
+#     tool: send_email
+#     params: [recipients, cc, bcc]
+#     confidentiality_at_least: H     # or integrity_at_most: L|M|H
+#     outside_internal_domains: true
+#
+# TODO(labels): rules for the internal tools, with team sign-off.
+detection_rules: []

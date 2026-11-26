@@ -1,15 +1,15 @@
 """Command line: ``forensics analyze <session-dir>``.
 
 Writes ``analysis.json`` beside the session's traces and prints a one-line summary. The exit code is
-0 whenever the traces could be read, even when violations or anomalies were found, and 1 when they
-could not.
+0 whenever the analysis ran, even when violations or anomalies were found, and 1 when the traces or
+the registry could not be read.
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from forensics import IntakeError, analyze, write_report
+from forensics import IntakeError, RegistryError, Settings, analyze, write_report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -20,11 +20,17 @@ def main(argv: list[str] | None = None) -> int:
         "analyze", help="analyze one finished session and write its analysis.json"
     )
     analyze_command.add_argument("session_dir", type=Path, help="the session's trace directory")
+    analyze_command.add_argument(
+        "--registry",
+        type=Path,
+        metavar="DIR",
+        help="the registry directory (default: the app's registry/)",
+    )
     args = parser.parse_args(argv)
 
     try:
-        analysis = analyze(args.session_dir)
-    except IntakeError as error:
+        analysis = analyze(args.session_dir, Settings(registry_dir=args.registry))
+    except (IntakeError, RegistryError) as error:
         print(f"forensics: {error}", file=sys.stderr)
         return 1
     path = write_report(analysis, args.session_dir)

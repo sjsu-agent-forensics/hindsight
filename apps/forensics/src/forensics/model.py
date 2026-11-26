@@ -102,17 +102,45 @@ class Edge:
 
 @dataclass(frozen=True)
 class Anomaly:
-    """A problem with the traces themselves, observed while reading them.
+    """Something the analysis could not check, observed while reading the traces.
 
     An anomaly means the analysis may be incomplete where it applies; it is never evidence that
-    nothing happened. ``kind`` is ``"trace_check"`` for a problem ``check_session`` found,
-    ``"session_mismatch"`` when the two traces name different sessions, and ``"timeout"`` or
-    ``"crash"`` for those proxy events. ``call_id`` names the tool call it concerns, if one.
+    nothing happened. ``kind`` is one of:
+
+    - ``"trace_check"``: a problem ``check_session`` found.
+    - ``"session_mismatch"``: the two traces name different sessions.
+    - ``"timeout"``, ``"crash"``: those proxy events.
+    - ``"unregistered_tool"``, ``"unpinned_tool"``: a recorded tool the registry does not list on
+      its server, or lists without a pin, so its descriptor cannot be checked.
+    - ``"unreadable_descriptors"``: a ``descriptors`` event with no readable tool list.
+
+    ``call_id`` names the tool call it concerns, if one.
     """
 
     kind: str
     message: str
     call_id: str | None = None
+
+
+@dataclass(frozen=True)
+class Violation:
+    """A node that broke a security invariant.
+
+    ``kind`` is ``"descriptor_changed"`` when a tool's recorded descriptor differs from its pinned
+    hash; the label checks add their own kinds. ``node`` is the graph node that broke it and
+    ``step`` the tool call's index, or None when the violation belongs to no tool call (descriptors
+    are listed before any call). ``actual`` and ``required`` are the labels compared, for label
+    checks; ``detail`` holds the observed values behind the finding. ``id`` (``"V1"``, ...) is set
+    once every check has run, in the order the violations were found.
+    """
+
+    id: str = field(default="", kw_only=True)
+    kind: str
+    node: str
+    step: int | None
+    actual: dict[str, Any] | None = None
+    required: dict[str, Any] | None = None
+    detail: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -158,10 +186,11 @@ class Session:
 class Settings:
     """Analysis settings; ``forensics.toml`` overrides them from Phase 5.
 
-    The analyzer fields are fixed by the plan: a local Ollama model by default, reasoning on,
-    temperature 0.
+    ``registry_dir`` holds the registry YAML; None means the app's own ``registry/``. The analyzer
+    fields are fixed by the plan: a local Ollama model by default, reasoning on, temperature 0.
     """
 
+    registry_dir: Path | None = None
     provider: str = "ollama"
     model: str | None = None
     reasoning: bool = True
@@ -175,13 +204,13 @@ class Settings:
 class Analysis:
     """The result of analyzing one session, as written to ``analysis.json``.
 
-    Violations, incidents and the graph are filled in by later phases; until then they are empty.
+    Incidents and the graph are filled in by later phases; until then they are empty.
     """
 
     session_id: str
     versions: dict[str, Any]
     anomalies: list[Anomaly] = field(default_factory=list)
-    violations: list[dict[str, Any]] = field(default_factory=list)
+    violations: list[Violation] = field(default_factory=list)
     incidents: list[dict[str, Any]] = field(default_factory=list)
     unsourced: list[str] = field(default_factory=list)
     unresolved: list[str] = field(default_factory=list)

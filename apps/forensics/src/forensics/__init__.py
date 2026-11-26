@@ -5,24 +5,50 @@ returns its ``Analysis``: the violations found, where each came from, and any pr
 traces themselves. It never changes the traces and never blocks anything.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
+from forensics.descriptors import check_descriptors
 from forensics.intake import IntakeError, load_session
-from forensics.model import Analysis, Settings
+from forensics.model import Analysis, Settings, Violation
+from forensics.registry import Registry, RegistryError, load_registry
 from forensics.report import versions, write_report
 
-__all__ = ["Analysis", "IntakeError", "Settings", "analyze", "write_report"]
+__all__ = [
+    "Analysis",
+    "IntakeError",
+    "Registry",
+    "RegistryError",
+    "Settings",
+    "analyze",
+    "load_registry",
+    "write_report",
+]
 
 
 def analyze(session_dir: Path, settings: Settings | None = None) -> Analysis:
     """Analyze the session whose traces are in ``session_dir``.
 
     Problems with the traces are reported as anomalies in the result, not raised. ``settings``
-    (default ``Settings()``) configures the dependency analyzer, which arrives in Phase 5; until
-    then it has no effect.
+    (default ``Settings()``) names the registry and configures the dependency analyzer, which
+    arrives in Phase 5.
 
     Raises:
         IntakeError: The traces cannot be read at all.
+        RegistryError: The registry cannot be loaded.
     """
+    settings = settings or Settings()
     session = load_session(session_dir)
-    return Analysis(session_id=session.id, versions=versions(), anomalies=session.anomalies)
+    registry = load_registry(settings.registry_dir)
+    violations, anomalies = check_descriptors(session, registry)
+    return Analysis(
+        session_id=session.id,
+        versions=versions(registry),
+        anomalies=session.anomalies + anomalies,
+        violations=_numbered(violations),
+    )
+
+
+def _numbered(violations: list[Violation]) -> list[Violation]:
+    """Give each violation its report id, ``V1`` onward, in the order the checks found them."""
+    return [replace(violation, id=f"V{n}") for n, violation in enumerate(violations, start=1)]
