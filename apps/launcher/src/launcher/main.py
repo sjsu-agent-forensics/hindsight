@@ -53,6 +53,11 @@ def main() -> None:
         default=kit.DEFAULT_KIT_CONFIG,
         help="kit servers and their control URLs (default: %(default)s)",
     )
+    parser.add_argument(
+        "--analyze",
+        action="store_true",
+        help="run the forensic analysis on the session's traces after it ends",
+    )
     args, agent_args = parser.parse_known_args()
     sys.exit(
         _launch(
@@ -62,6 +67,7 @@ def main() -> None:
             agent_args,
             args.kit_config,
             args.scenario,
+            args.analyze,
         )
     )
 
@@ -73,11 +79,12 @@ def _launch(
     agent_args: list[str],
     kit_config: Path,
     scenario: str | None,
+    analyze: bool,
 ) -> int:
     """Seed the kit servers, run the agent in a session, and return the agent's code.
 
     The interposer session is ended, and the kit sessions discarded, however the run
-    ends.
+    ends. With ``analyze``, the forensic analysis runs once the traces are complete.
     """
     session_id = str(uuid.uuid4())
     kit_servers = kit.kit_servers(kit_config, template)
@@ -94,7 +101,7 @@ def _launch(
         try:
             trace_dir = _register(http, session_id, prompt)
             try:
-                return _run_agent(prompt, template, agent_args, session_id, trace_dir)
+                code = _run_agent(prompt, template, agent_args, session_id, trace_dir)
             finally:
                 _end(http, session_id)
                 if kit_servers:
@@ -103,6 +110,9 @@ def _launch(
                     )
                     print(f"  effects: {effects}", file=sys.stderr)
                 print(f"  traces: {trace_dir}", file=sys.stderr)
+            if analyze:
+                _analyze(trace_dir)
+            return code
         finally:
             kit.discard(control, kit_servers, session_id)
 
@@ -125,6 +135,21 @@ def _run_agent(
             *[*agent_args, "--", prompt],
         ]
         return subprocess.run(command).returncode
+
+
+def _analyze(trace_dir: Path) -> None:
+    """Run ``forensics analyze`` on the session's traces.
+
+    Run as a subprocess, as the agent is, because apps never import each other. A failure
+    is reported but does not replace the agent's exit code.
+    """
+    command = [sys.executable, "-m", "forensics.cli", "analyze", str(trace_dir)]
+    if subprocess.run(command).returncode != 0:
+        print(
+            "The forensic analysis failed (is the forensics app installed? "
+            "uv sync --all-packages)",
+            file=sys.stderr,
+        )
 
 
 def _register(http: httpx.Client, session_id: str, prompt: str) -> Path:

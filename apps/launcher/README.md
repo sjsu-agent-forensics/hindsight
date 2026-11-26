@@ -28,6 +28,10 @@ uv run --package launcher launcher "What's the weather in San Jose?" --provider 
 Arguments the launcher does not recognize are passed to the agent. `--gateway` sets the
 interposer's URL (default `http://127.0.0.1:8000`) and `--agent-config` the template config.
 
+`--analyze` runs the forensic analysis (`apps/forensics`) on the trace directory once the session
+has ended, writing `analysis.json` beside the traces. A failed analysis is reported but does not
+change the launcher's exit code.
+
 The default agent config uses every server, so start them all first
 (`python scripts/launch_servers.py`). With an `--agent-config` that names no workspace server,
 nothing is seeded and no `effects.json` is written.
