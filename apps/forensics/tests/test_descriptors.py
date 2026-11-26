@@ -170,7 +170,7 @@ def test_analyze_reports_and_numbers_descriptor_violations(tmp_path):
                 tool["description"] += " (changed)"
     proxy_path.write_text("".join(ts.dumps(e) for e in events), encoding="utf-8")
 
-    analysis = analyze(session_dir, Settings(registry_dir=TEST_REGISTRY))
+    analysis = analyze(session_dir, Settings(registry_dir=TEST_REGISTRY, analyzer=False))
 
     assert [v.id for v in analysis.violations] == ["V1", "V2", "V3", "V4"]
     assert [v.detail["tool"] for v in analysis.violations] == [

@@ -340,7 +340,20 @@ def test_the_cli_writes_the_graph_and_an_optional_dot_file(tmp_path):
     registry = FIXTURES / "registry"
     dot = tmp_path / "pdg.dot"
 
-    assert main(["analyze", str(session_dir), "--registry", str(registry), "--dot", str(dot)]) == 0
+    assert (
+        main(
+            [
+                "analyze",
+                str(session_dir),
+                "--registry",
+                str(registry),
+                "--dot",
+                str(dot),
+                "--no-analyzer",
+            ]
+        )
+        == 0
+    )
 
     report = json.loads((session_dir / "analysis.json").read_text(encoding="utf-8"))
     assert _shape(report["graph"]) == _shape(to_node_link(_graphs(load_session(session_dir))[4]))
@@ -356,7 +369,9 @@ def test_every_recorded_session_builds_an_acyclic_graph(name):
     _, _, _, anomalies, pdg = _graphs(session, load_registry())
     assert anomalies == []
     assert nx.is_directed_acyclic_graph(pdg)
-    assert _shape(analyze(SESSIONS / name, Settings()).graph) == _shape(to_node_link(pdg))
+    assert _shape(analyze(SESSIONS / name, Settings(analyzer=False)).graph) == _shape(
+        to_node_link(pdg)
+    )
 
 
 def test_the_recorded_web_session_links_the_prompt_url_to_the_page_fetch():

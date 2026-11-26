@@ -20,8 +20,8 @@ import trace_schema as ts
 from provenance import normalize
 
 from forensics.descriptors import descriptor_node_id, descriptor_sha256
-from forensics.graph import observation_node_id, param_node_id
-from forensics.model import Anomaly, Edge, EdgeKind, Node, NodeKind, Session, Step
+from forensics.graph import call_result, observation_node_id, param_node_id
+from forensics.model import Anomaly, Edge, EdgeKind, Node, NodeKind, Session
 from forensics.registry import Registry
 
 EXACT_MATCH = "exact_match"
@@ -78,7 +78,7 @@ def resolve_ids(session: Session, cfg: nx.MultiDiGraph, registry: Registry) -> l
     Phase 4 marks the parameter unsourced.
     """
     prompts = [n for _, n in cfg.nodes(data="node") if n.kind in _PROMPTS]
-    results = {step.index: list(_strings(_result(step))) for step in session.steps}
+    results = {step.index: list(_strings(call_result(step))) for step in session.steps}
     edges = []
     for step in session.steps:
         entry = registry.tool(step.server, step.tool) if step.server and step.tool else None
@@ -149,15 +149,6 @@ def _descriptor_source(session: Session, index: int, entry: dict[str, Any]) -> s
                 if isinstance(descriptor, dict) and descriptor.get("name") == tool:
                     found = descriptor_node_id(server, tool, descriptor_sha256(descriptor))
     return found
-
-
-def _result(step: Step) -> Any:
-    """Return a call's result as the server answered it, else as the agent received it."""
-    if step.response is not None:
-        return (step.response.get(ts.PAYLOAD) or {}).get("result")
-    if step.tool_result is not None:
-        return step.tool_result.get(ts.TOOL_CALL_RESULT)
-    return None
 
 
 def _strings(data: Any) -> Iterator[str]:

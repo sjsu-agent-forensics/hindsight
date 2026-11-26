@@ -1,0 +1,22 @@
+# Settings for `forensics analyze`. Every key is optional; the values here are the defaults.
+
+[analyzer]
+# The model-based dependency analyzer: one model call per tool call, cached. false analyzes with
+# the exact edges alone and calls no model.
+analyzer = true
+# A hindsight.llm provider: ollama (local, no API cost), anthropic or openai.
+provider = "ollama"
+# Empty: the provider's default model. For Ollama the model must already be pulled.
+model = ""
+# Empty: the provider's default URL.
+base_url = ""
+reasoning = true
+temperature = 0.0
+# Pass the model's visible text from each step to the analyzer, marked as untrusted context.
+include_model_text = true
+# Treat a call the user delegated to another source ("do what the email says") as chosen by that
+# source, so its integrity still counts. false credits the user prompt instead.
+transfer_execution_untrusted = true
+# Where analyzer replies are cached, relative to this file (default: .forensics-cache/ at the
+# repo root).
+cache_dir = "../../.forensics-cache"

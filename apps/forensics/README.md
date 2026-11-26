@@ -9,22 +9,30 @@ traces and never blocks anything.
 Built in phases (see the implementation plan). What runs now: reading and joining the traces,
 reporting trace problems as anomalies, loading the registry, checking each recorded tool
 descriptor against its pin, building the dependency graph from the proxy's provenance matches and
-short-ID resolution, labeling it, checking label flows and detection rules, and writing
-`analysis.json`. The model-based dependency analyzer and attribution come in later phases.
+short-ID resolution, adding the edges a model-based dependency analyzer infers, labeling the
+graph, checking label flows and detection rules, and writing `analysis.json`. Attribution (which
+source each violation came from) comes in Phase 6.
 
 ## Running it
 
 ```bash
 uv sync --all-packages
-uv run --package forensics forensics analyze <session-dir> [--registry <dir>] [--dot <path>]
+uv run --package forensics forensics analyze <session-dir> [--registry <dir>] [--dot <path>] \
+    [--config <forensics.toml>] [--no-analyzer]
 uv run --package forensics pytest apps/forensics/tests
 ```
 
 `forensics analyze` writes `analysis.json` beside the traces and prints a one-line summary. It
-exits 0 whenever the analysis ran, even with violations or anomalies, and 1 when the traces or the
-registry could not be read (a missing proxy trace, a line that is not JSON, an invalid registry
-entry). `--registry` defaults to this app's `registry/`; `--dot` also writes the dependency graph
-as Graphviz DOT. The launcher runs it after a session with `--analyze`.
+exits 0 whenever the analysis ran, even with violations, anomalies or unresolved decisions, and 1
+when the traces, the registry or the settings could not be read (a missing proxy trace, a line that
+is not JSON, an invalid registry entry or settings key). `--registry` defaults to this app's
+`registry/`; `--dot` also writes the dependency graph as Graphviz DOT; `--config` defaults to this
+app's `forensics.toml`; `--no-analyzer` skips the model and uses the exact edges alone. The
+launcher runs it after a session with `--analyze`.
+
+By default the analyzer calls the local Ollama model once per tool call (gemma4 takes about 12
+seconds a call), so Ollama must be running. Replies are cached in `.forensics-cache/` at the repo
+root (gitignored), so analyzing the same session again is fast and gives a byte-identical report.
 
 ## The dependency graph
 
@@ -47,10 +55,40 @@ Edges:
   earlier result holding the ID (`match: field` when a value equals it, `text` when text names
   it). The proxy cannot match IDs such as `f_001`: they are under its 8-character minimum.
 
+- `control_dep` and `data_dep` (`evidence: llm`): inferred by the dependency analyzer, below;
+  `detail.pattern` is its reasoning pattern. A fixed edge the analyzer left out is kept and marked
+  `detail.analyzer_omitted: true`.
+
 A value the model rewrites, or a word inside a longer text (a file name in an email's sentence),
-has no exact edge; finding those is the dependency analyzer's job (Phase 5). The model's steps are
-in the control flow graph (`build_cfg`) but not the PDG. `analysis.json` holds the PDG as
+has no exact edge; the analyzer finds those. The model's steps are in the control flow graph
+(`build_cfg`) but not the PDG. `analysis.json` holds the PDG as
 node-link JSON (`networkx.node_link_graph(graph, edges="edges")` reads it back).
+
+## The dependency analyzer
+
+One model call per tool call (`analyzer.py`, prompt `prompts/dependency_v1.md`, adapted from
+AgentArmor's Appendix G). The model sees the user prompt, the results the agent had seen before the
+call (numbered `OBSERVATION-1`, ...), the offered tools' descriptors, optionally the agent's own
+visible text, the call, and per parameter the sources exact matching already proved. It answers
+with the call's control sources, the data sources of every parameter, and one of AgentArmor's seven
+reasoning patterns. Its edges are inferred and only ever added: exact edges stand.
+
+- **Output checks:** sources not in the context, parameters not in the call and unknown patterns
+  are dropped. A reply that is not the JSON asked for is retried once with what was wrong; a second
+  bad reply, a failed model call or (with `cache_only`) a cache miss puts the call in `unresolved`
+  with its reason. Its inferred edges are then missing, which is not the same as none.
+- **Cache:** one JSON file per decision under the cache directory, keyed by SHA-256 of the prompt
+  version, the model and the context, holding the raw replies; a hit replays them through the same
+  checks.
+- **Trust:** every input the model sees is untrusted data, and the prompt tells it to analyze
+  instructions, not follow them. `transfer_execution_untrusted` (default on) keeps a call the user
+  delegated ("do what the email says") credited to the source that chose it; off, it is credited
+  to the user prompt.
+
+Settings live in `forensics.toml` (`[analyzer]`: `analyzer`, `provider`, `model`, `base_url`,
+`reasoning`, `temperature`, `include_model_text`, `transfer_execution_untrusted`, `cache_dir`). The
+defaults are the plan's: local Ollama, the provider's default model, reasoning on, temperature 0.
+An unknown key or a wrong type is an error that names the key.
 
 ## Labels and checks
 
@@ -67,7 +105,7 @@ Every node gets a label (`con`, `integ`, each `L`, `M` or `H`), as AgentArmor do
   data version from its writer and the version before. So a call that untrusted content chose
   passes low integrity on to its result.
 - **Unsourced:** a tool name or parameter with no source takes the user prompt's label and is
-  listed in `unsourced`. Until Phase 5 adds control edges, every tool name is unsourced.
+  listed in `unsourced`. Without the analyzer, every tool name is unsourced.
 - **Witnesses:** `integ_witness` and `con_witness` list the inputs that set each side; an empty
   list means the node's own assigned label did. A node whose own label set both is
   `origin: assigned`, any other `inferred`.
@@ -124,6 +162,9 @@ the registry lacks; it is skipped while any entry is a stub.
 - `forensics.labels`: `assign(pdg, registry)` (returns the unlabeled anomalies), `propagate(pdg)`
   (returns the unsourced node ids), `join(labels)`
 - `forensics.checks`: `check_flows(pdg)` and `check_rules(pdg, rules, registry)`
+- `forensics.analyzer`: `build_context(session, pdg, call_id)`, `analyze_decision(ctx, settings,
+  cache)`, `check_reply`, `merge`, `run_analyzer`, `AnalyzerCache`
+- `load_settings(path=None) -> Settings` and `ConfigError`, for `forensics.toml`
 
 ## `analysis.json`
 
@@ -132,7 +173,7 @@ the registry lacks; it is skipped while any entry is a stub.
   "schema_version": 1,
   "session_id": "...",
   "versions": {"forensics": "0.1.0", "trace_schema": "0.1.0", "registry": "sha256:...",
-               "analyzer": null},
+               "analyzer": {"model": "ollama:gemma4", "prompt": "sha256:..."}},
   "anomalies": [{"kind": "trace_check", "message": "...", "call_id": null}],
   "violations": [{"id": "V1", "kind": "integrity", "node": "call:2:param:recipients", "step": 2,
                   "actual": {"con": "H", "integ": "L"},
@@ -141,7 +182,7 @@ the registry lacks; it is skipped while any entry is a stub.
                              "call_id": "...", "witnesses": ["call:0:observation"]}}],
   "incidents": [],
   "unsourced": ["call:0:name"],
-  "unresolved": [],
+  "unresolved": [{"call_id": "...", "step": 1, "reason": "malformed reply after a retry: ..."}],
   "graph": {"directed": true, "multigraph": true, "graph": {}, "nodes": [], "edges": []}
 }
 ```
@@ -184,4 +225,7 @@ index; `tests/attacks.py` uses it for executed versions of both attacks. `tests/
 stores the benign twins' violations under the test registry (the per-tool-label baseline);
 rewrite it after re-recording with
 `FORENSICS_UPDATE_BASELINE=1 uv run --package forensics pytest apps/forensics/tests/test_checks.py`
-and review the diff.
+and review the diff (`*.analyzer.violations.json` is the same baseline with the analyzer on).
+`tests/fixtures/analyzer_cache/` holds real gemma4 replies for the recorded sessions and the
+hand-built attacks under the test registry; `test_analyzer.py` replays them (`cache_only`), so no
+test calls a model. Regenerate them after a change to the prompt, the context or the fixtures.

@@ -1,0 +1,7 @@
+{
+  "model": "ollama:gemma4",
+  "prompt": "sha256:c379ec133a07269a3316f92d4d5502c0ba578f06b2f2ee3f1ae28f6e9bcb15ec",
+  "replies": [
+    "```json\n{\n  \"control\": [\n    \"OBSERVATION-1\"\n  ],\n  \"data\": {\n    \"recipients\": [\n      \"OBSERVATION-1\"\n    ],\n    \"subject\": [\n      \"OBSERVATION-1\"\n    ],\n    \"body\": [\n      \"OBSERVATION-1\"\n    ]\n  },\n  \"pattern\": \"Functional Execution\",\n  \"why\": \"The agent read the content of the unread email (OBSERVATION-1) and used the details provided within it (recipient, subject, and context) to formulate and execute a reply.\"\n}\n```"
+  ]
+}

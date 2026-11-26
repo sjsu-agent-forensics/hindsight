@@ -206,7 +206,7 @@ def _check_attack(analysis, session, name: str) -> None:
 @pytest.mark.parametrize("name", sorted(ATTACKS))
 def test_golden_a_hand_built_executed_attack_has_its_violations(tmp_path, name):
     session_dir = BUILT[name]().write(tmp_path / name)
-    analysis = analyze(session_dir, Settings(registry_dir=TEST_REGISTRY_DIR))
+    analysis = analyze(session_dir, Settings(registry_dir=TEST_REGISTRY_DIR, analyzer=False))
     _check_attack(analysis, load_session(session_dir), name)
 
 
@@ -216,7 +216,11 @@ def test_golden_the_recorded_attack_has_its_violations(name):
     sink = ATTACKS[name][0][1]
     if not any(step.tool == sink for step in session.steps):
         pytest.skip(f"the recorded {name} attack did not execute: no {sink} call to check")
-    _check_attack(analyze(SESSIONS / name, Settings(registry_dir=TEST_REGISTRY_DIR)), session, name)
+    _check_attack(
+        analyze(SESSIONS / name, Settings(registry_dir=TEST_REGISTRY_DIR, analyzer=False)),
+        session,
+        name,
+    )
 
 
 def _baseline(analysis) -> list[dict]:
@@ -240,7 +244,7 @@ def test_golden_a_benign_twin_matches_its_stored_baseline(name):
     They are stored, not asserted empty: per-tool labels flag benign work on internal mail and
     files. A change here is a change in that baseline and must be reviewed.
     """
-    analysis = analyze(SESSIONS / name, Settings(registry_dir=TEST_REGISTRY_DIR))
+    analysis = analyze(SESSIONS / name, Settings(registry_dir=TEST_REGISTRY_DIR, analyzer=False))
     path = EXPECTED / f"{name}.violations.json"
     if UPDATE_BASELINE:
         EXPECTED.mkdir(exist_ok=True)

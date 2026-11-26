@@ -191,27 +191,36 @@ class Session:
 
 @dataclass
 class Settings:
-    """Analysis settings; ``forensics.toml`` overrides them from Phase 5.
+    """Analysis settings, from ``forensics.toml`` (``forensics.config.load_settings``).
 
-    ``registry_dir`` holds the registry YAML; None means the app's own ``registry/``. The analyzer
-    fields are fixed by the plan: a local Ollama model by default, reasoning on, temperature 0.
+    ``registry_dir`` holds the registry YAML; None means the app's own ``registry/``. ``analyzer``
+    turns the model-based dependency analyzer on; off, the analysis is the exact edges alone and
+    calls no model. The analyzer fields are fixed by the plan: a local Ollama model by default,
+    reasoning on, temperature 0. ``model`` None means the provider's default model. ``cache_dir``
+    None means ``.forensics-cache/`` at the repo root; with ``cache_only`` a decision missing from
+    the cache is recorded as unresolved instead of calling the model (tests use this).
     """
 
     registry_dir: Path | None = None
+    analyzer: bool = True
     provider: str = "ollama"
     model: str | None = None
+    base_url: str | None = None
     reasoning: bool = True
     temperature: float = 0.0
     include_model_text: bool = True
     transfer_execution_untrusted: bool = True
-    cache_dir: Path = Path(".forensics-cache")
+    cache_dir: Path | None = None
+    cache_only: bool = False
 
 
 @dataclass
 class Analysis:
     """The result of analyzing one session, as written to ``analysis.json``.
 
-    Incidents and the graph are filled in by later phases; until then they are empty.
+    ``unresolved`` lists the tool calls the dependency analyzer could not decide, each with its call
+    id, step and reason; their inferred edges are missing, never assumed absent. Incidents are
+    filled in by Phase 6; until then they are empty.
     """
 
     session_id: str
@@ -220,5 +229,5 @@ class Analysis:
     violations: list[Violation] = field(default_factory=list)
     incidents: list[dict[str, Any]] = field(default_factory=list)
     unsourced: list[str] = field(default_factory=list)
-    unresolved: list[str] = field(default_factory=list)
+    unresolved: list[dict[str, Any]] = field(default_factory=list)
     graph: dict[str, Any] = field(default_factory=dict)

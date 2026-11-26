@@ -76,6 +76,15 @@ def call_arguments(step: Step) -> dict[str, Any]:
     return {}
 
 
+def call_result(step: Step) -> Any:
+    """Return the call's result as the server answered it, else as the agent received it."""
+    if step.response is not None:
+        return (step.response.get(ts.PAYLOAD) or {}).get("result")
+    if step.tool_result is not None:
+        return step.tool_result.get(ts.TOOL_CALL_RESULT)
+    return None
+
+
 def build_cfg(session: Session, registry: Registry) -> nx.MultiDiGraph:
     """Build the session's control flow graph.
 

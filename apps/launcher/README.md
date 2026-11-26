@@ -30,7 +30,8 @@ interposer's URL (default `http://127.0.0.1:8000`) and `--agent-config` the temp
 
 `--analyze` runs the forensic analysis (`apps/forensics`) on the trace directory once the session
 has ended, writing `analysis.json` beside the traces. A failed analysis is reported but does not
-change the launcher's exit code.
+change the launcher's exit code. It uses the forensics app's `forensics.toml`, whose dependency
+analyzer calls the local Ollama model once per tool call, so Ollama must be running.
 
 The default agent config uses every server, so start them all first
 (`python scripts/launch_servers.py`). With an `--agent-config` that names no workspace server,

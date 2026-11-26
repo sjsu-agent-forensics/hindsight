@@ -17,16 +17,16 @@ SCHEMA_VERSION = 1
 REPORT_FILE = "analysis.json"
 
 
-def versions(registry: Registry) -> dict[str, Any]:
+def versions(registry: Registry, analyzer: dict[str, str] | None = None) -> dict[str, Any]:
     """Return the versions an analysis depends on.
 
-    The analyzer entry is None until Phase 5 adds the analyzer.
+    ``analyzer`` is ``{"model", "prompt"}`` when the dependency analyzer ran, else None.
     """
     return {
         "forensics": _package_version("forensics"),
         "trace_schema": _package_version("trace-schema"),
         "registry": registry.version,
-        "analyzer": None,
+        "analyzer": analyzer,
     }
 
 

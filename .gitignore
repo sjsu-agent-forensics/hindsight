@@ -223,3 +223,6 @@ apps/interposer/logs/
 
 # Session traces (proxy and agent)
 traces/
+
+# forensics: dependency analyzer replies (apps/forensics)
+.forensics-cache/

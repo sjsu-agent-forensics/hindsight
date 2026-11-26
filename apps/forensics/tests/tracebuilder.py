@@ -66,9 +66,11 @@ class TraceBuilder:
             {ts.INPUT_MESSAGES: [{"role": "user", "parts": [{"type": "text", "content": prompt}]}]},
         )
 
-    def step(self, *calls: tuple[str, str, dict[str, Any], Any]) -> list[str]:
+    def step(
+        self, *calls: tuple[str, str, dict[str, Any], Any], text: str | None = None
+    ) -> list[str]:
         """Record one model step requesting ``calls`` (server, tool, arguments, result), run in
-        turn.
+        turn; ``text`` is what the model wrote at that step, if anything.
 
         Returns the calls' tool-call IDs.
         """
@@ -80,6 +82,8 @@ class TraceBuilder:
             {"type": "tool_call", "id": call_id, "name": tool, "arguments": arguments}
             for call_id, (_, tool, arguments, _) in zip(ids, calls)
         ]
+        if text:
+            parts.insert(0, {"type": "text", "content": text})
         self._agent("llm_step", {ts.OUTPUT_MESSAGES: [{"role": "assistant", "parts": parts}]})
         for call_id, (server, tool, arguments, result) in zip(ids, calls):
             self._call(call_id, server, tool, arguments, result)
