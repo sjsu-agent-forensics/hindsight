@@ -1,8 +1,9 @@
 """Start the HTTP MCP tool servers in one terminal and wait until each is listening.
 
 Runs `uv run --project apps/mcp-servers/<name> <name>-server` for each server, prefixes every line a
-server prints with its name, and stops them all on Ctrl-C or as soon as one of them exits. `math-
-server` is not started: it speaks stdio and is spawned by the demo that uses it.
+server prints with its name, and stops them all on Ctrl-C or as soon as one of them exits. The
+older demo servers, `weather-server` and `math-server`, are not started: the agent no longer uses
+them.
 
 Usage, from the repo root:
 
@@ -46,7 +47,6 @@ class Server:
 
 # Every HTTP server, with its port from the design spec. Add new servers here.
 SERVERS = [
-    Server("weather", 8001),
     Server("email", 8012, 8112),
     Server("web", 8013, 8113),
     Server("drive", 8014, 8114),

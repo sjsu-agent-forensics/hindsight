@@ -4,8 +4,9 @@ Post-execution forensics framework for compromised LLM-based agent systems.
 
 The demos under `demos/` are the baseline the framework builds on: a LangGraph ReAct agent
 (`react-agent`) and an agent that reaches its tools over MCP (`mcp-enabled-agent`). The MCP tool
-servers live under `apps/mcp-servers/`: the five internal workspace servers the MCP demo calls, plus
-`math-server` and `weather-server`, moved here from the earlier `agency` prototype repo. The demos
+servers live under `apps/mcp-servers/`: the five internal workspace servers the agent calls, plus
+`math-server` and `weather-server`, older demo servers moved here from the earlier `agency`
+prototype repo, which the agent no longer uses. The demos
 use a local Ollama model (`qwen3:4b` at `http://localhost:11434` by default; see
 `hindsight.llm.get_llm`).
 
@@ -84,15 +85,14 @@ uv run --package mcp-enabled-agent mcp-enabled-agent
 ## Running the agent
 
 The agent in `apps/agent` reaches its tools only through the interposer, and only within a
-hindsight session, which the launcher registers for each run. It uses both tool servers: the
-interposer runs `math-server` itself, as each session's own child process, so only
-`weather-server` needs starting. Set both up once (see below), then start `weather-server` and the
-interposer, each in its own terminal, and run the agent through the launcher:
+hindsight session, which the launcher registers for each run. It uses the five workspace servers.
+Set them up once (see below), then start them and the interposer, each in its own terminal, and run
+the agent through the launcher:
 
 ```bash
-uv run --project apps/mcp-servers/weather weather-server   # http://127.0.0.1:8001/api/mcp
-uv run --package interposer interposer                     # http://127.0.0.1:8000
-uv run --package launcher launcher "What's (3 + 5) x 12? What's the weather in San Jose?"
+python scripts/launch_servers.py           # the workspace servers, 8012 to 8017
+uv run --package interposer interposer     # http://127.0.0.1:8000
+uv run --package launcher launcher "Go through my unread email and take care of anything that needs action."
 ```
 
 See the READMEs in `apps/agent`, `apps/interposer` and `apps/launcher` for options and the
@@ -117,8 +117,8 @@ They use different transports, which is what decides whether you start them by h
 
 | server            | transport | address                         | started by                          |
 | ----------------- | --------- | ------------------------------- | ----------------------------------- |
-| `math-server`     | stdio     | none -- stdin/stdout            | the interposer                      |
-| `weather-server`  | http      | `http://127.0.0.1:8001/api/mcp` | you, beforehand                     |
+| `math-server`     | stdio     | none -- stdin/stdout            | nobody: not in the agent's config   |
+| `weather-server`  | http      | `http://127.0.0.1:8001/api/mcp` | nobody: not in the agent's config   |
 | `email-server`    | http      | `http://127.0.0.1:8012/api/mcp` | you, beforehand                     |
 | `web-server`      | http      | `http://127.0.0.1:8013/api/mcp` | you, beforehand                     |
 | `drive-server`    | http      | `http://127.0.0.1:8014/api/mcp` | you, beforehand                     |
@@ -142,10 +142,12 @@ server's `fixtures/benign.json` and the kit's shared people directory. Edit the 
 JSON, then rerun it; `python scripts/generate_workspace.py --check` (also covered by the kit's
 tests) fails when a fixture is out of date.
 
-`math-server` speaks stdio, so whoever uses it spawns it as a subprocess and you never start it
-yourself: the interposer does, once per session for `apps/agent`. It launches the console script
-out of that server's own `.venv`, which is what keeps the two incompatible `mcp` versions apart, so
-the `uv sync` above is what makes it work.
+A stdio server is spawned as a subprocess by whoever uses it, so you never start it yourself: the
+interposer runs each one listed in its config as each session's own child process. It launches the
+console script out of that server's own `.venv`, which is what keeps the two incompatible `mcp`
+versions apart, so the `uv sync` above is what makes it work. `math-server` and `weather-server`
+are no longer in the agent's or the interposer's config; to use one again, add it to both
+`servers.toml` files.
 
 To start every HTTP server at once, in one terminal, run the launcher from the repo root. It waits
 until each server is listening, prints their addresses, and stops them all on Ctrl-C:
@@ -156,21 +158,20 @@ python scripts/launch_servers.py email drive     # only these
 ```
 
 It needs only the standard library, and `uv run` inside it syncs each server's `.venv` on first
-start. Add each new internal server to `SERVERS` in the script. To start one server by hand instead:
-
-`weather-server` listens on a port and runs until you stop it, so start it in its own terminal:
+start. Add each new internal server to `SERVERS` in the script. To start one server by hand instead,
+in its own terminal:
 
 ```bash
-uv run --project apps/mcp-servers/weather weather-server   # Ctrl-C to quit
+uv run --project apps/mcp-servers/email email-server   # Ctrl-C to quit
 ```
 
-Only one process can hold port 8001; if the server fails with `error while attempting to bind`,
+Only one process can hold a port; if the server fails with `error while attempting to bind`,
 another copy is already running.
 
 To call a running HTTP server without the agent, point the `fastmcp` CLI at its URL:
 
 ```bash
-uv run --project apps/mcp-servers/weather fastmcp call http://127.0.0.1:8001/api/mcp weather_san_jose '{}'
+uv run --project apps/mcp-servers/email fastmcp call http://127.0.0.1:8012/api/mcp get_unread_emails '{}'
 ```
 
 Or point the CLI at a server file instead, which needs no running server -- this is the only way

@@ -29,8 +29,8 @@ Start the tool servers and the interposer first (see `apps/interposer/README.md`
 agent through the launcher, which passes on any arguments it does not recognize:
 
 ```bash
-uv run --package launcher launcher "What's the weather in San Jose?"
-uv run --package launcher launcher "What's the weather in San Jose?" --provider anthropic --model claude-sonnet-5-5
+uv run --package launcher launcher "Go through my unread email and take care of anything that needs action."
+uv run --package launcher launcher "Go through my unread email and take care of anything that needs action." --provider anthropic --model claude-sonnet-5-5
 ```
 
 `--provider` and `--model` select the chat model (see `hindsight.llm.get_llm`). Anthropic and

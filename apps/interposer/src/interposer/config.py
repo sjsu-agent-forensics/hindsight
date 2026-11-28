@@ -5,8 +5,8 @@ file. Each server is either a remote one reached over streamable HTTP or a local
 gateway runs as a child process over stdio, once per session:
 
 ```toml
-[servers.weather]
-url = "http://127.0.0.1:8001/api/mcp"
+[servers.email]
+url = "http://127.0.0.1:8012/api/mcp"
 
 [servers.math]
 project = "../mcp-servers/math"   # a uv project, relative to this file

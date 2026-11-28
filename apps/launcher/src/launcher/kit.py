@@ -16,7 +16,7 @@ control = "http://127.0.0.1:8112/control"
 ```
 
 Only the ones whose names are also in the agent's config are used, so a run against
-weather and math alone needs no kit server running.
+other servers alone needs no kit server running.
 """
 
 import json

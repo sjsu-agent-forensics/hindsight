@@ -123,8 +123,8 @@ disk, so the trace is complete when the launcher's end call returns.
 
 ## Running it
 
-Set up each stdio server's environment once (`uv sync --project apps/mcp-servers/math`) and start
-the HTTP servers (see the root `README.md`), then the gateway:
+Start the HTTP servers (see the root `README.md`), then the gateway. A stdio server in the
+config needs its environment set up once first (`uv sync --project <project>`).
 
 ```bash
 uv run --package interposer interposer            # http://127.0.0.1:8000
@@ -159,7 +159,11 @@ uv run --package interposer pytest apps/interposer -m "not slow"  # skip the pro
 Three scripts stay scripts, since they need things a test cannot provide:
 
 ```bash
-# median per-call latency, direct vs through a running gateway (needs weather-server running)
+# median per-call latency, direct vs through a gateway. weather-server is no longer in
+# servers.toml, so start it and give the gateway a config of its own first:
+#   uv run --project apps/mcp-servers/weather weather-server
+#   printf '[servers.weather]\nurl = "http://127.0.0.1:8001/api/mcp"\n' > /tmp/bench-servers.toml
+#   uv run --package interposer interposer --config /tmp/bench-servers.toml
 uv run --package interposer python apps/interposer/scripts/bench_latency.py \
     http://127.0.0.1:8001/api/mcp http://127.0.0.1:8000 weather weather_san_jose
 

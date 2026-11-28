@@ -21,8 +21,8 @@ Runs the agent (`apps/agent`) once under a hindsight session:
 Start the tool servers and the interposer first (see `apps/interposer/README.md`), then:
 
 ```bash
-uv run --package launcher launcher "What's the weather in San Jose?"
-uv run --package launcher launcher "What's the weather in San Jose?" --provider anthropic
+uv run --package launcher launcher "Go through my unread email and take care of anything that needs action."
+uv run --package launcher launcher "Go through my unread email and take care of anything that needs action." --provider anthropic
 ```
 
 Arguments the launcher does not recognize are passed to the agent. `--gateway` sets the
