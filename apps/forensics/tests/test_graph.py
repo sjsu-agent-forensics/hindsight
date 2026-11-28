@@ -250,10 +250,11 @@ def test_an_id_in_the_prompt_links_to_the_prompt(tmp_path):
     assert edge.src == "user_prompt:0" and edge.detail["match"] == "text"
 
 
-def test_stub_entries_resolve_nothing(tmp_path):
+def test_the_real_registry_resolves_the_attached_file(tmp_path):
     session = executed_email_exfil().session(tmp_path)
-    registry = load_registry()  # the real registry: every refers_to is still TODO(labels)
-    assert resolve_ids(session, build_cfg(session, registry), registry) == []
+    registry = load_registry()  # attachments refers_to drive_file, which the search read
+    [edge] = resolve_ids(session, build_cfg(session, registry), registry)
+    assert (edge.src, edge.dst) == (observation_node_id(1), param_node_id(2, "attachments"))
 
 
 # --- the PDG -------------------------------------------------------------------------------------

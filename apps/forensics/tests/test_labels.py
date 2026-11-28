@@ -21,7 +21,7 @@ from forensics.labels import (
     join,
 )
 from forensics.model import Edge, EdgeKind, Label, Level, Requirement
-from forensics.registry import TrustClass, load_registry
+from forensics.registry import ServerEntry, TrustClass, load_registry
 
 H, M, L = Level.H, Level.M, Level.L
 
@@ -181,7 +181,10 @@ def test_unlabeled_tools_get_default_labels_and_an_anomaly(tmp_path):
 
 
 def test_servers_with_no_trust_class_are_reported_once_each(tmp_path):
-    registry = load_registry()  # the real registry: every trust class is TODO(labels)
+    registry = load_registry()
+    registry = registry.model_copy(
+        update={"servers": {name: ServerEntry() for name in registry.servers}}
+    )
     pdg, anomalies, _ = labeled(executed_email_exfil().session(tmp_path), registry)
     servers = [a.message.split()[1] for a in anomalies if a.kind == UNLABELED_SERVER]
     assert servers == ["email", "drive", "web"]

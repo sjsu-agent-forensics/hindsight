@@ -120,6 +120,9 @@ class Anomaly:
     - ``"unregistered_tool"``, ``"unpinned_tool"``: a recorded tool the registry does not list on
       its server, or lists without a pin, so its descriptor cannot be checked.
     - ``"unreadable_descriptors"``: a ``descriptors`` event with no readable tool list.
+    - ``"unmatched_provenance"``, ``"unlabeled_tool"``, ``"unlabeled_server"``: see
+      ``deps_exact`` and ``labels``.
+    - ``"unattributed"``: a violation whose source attribution could not find.
 
     ``call_id`` names the tool call it concerns, if one.
     """
@@ -148,6 +151,61 @@ class Violation:
     actual: dict[str, Any] | None = None
     required: dict[str, Any] | None = None
     detail: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Trail:
+    """One source a violation's label came from, and the path from it to the violation.
+
+    Inferred: it follows the witnesses label propagation recorded. ``side`` is the label side
+    followed, ``"integ"`` or ``"con"``. ``source`` is the node whose own assigned label set that
+    side; ``source_class`` is ``"tool_response"`` (a tool's result), ``"descriptor"`` (a tool's
+    descriptor), ``"not_compromise"`` (a user or system prompt: kept for false-positive review) or
+    ``"unclassified"`` (any other node, which the current labels never produce). ``nodes`` runs
+    from the source to the violation's node. ``confidence`` is the weakest link on the path
+    (``"exact_match"`` > ``"id_resolution"`` > ``"llm"`` > ``"unsourced"``).
+    ``cross_tool_chain`` is true when the path goes through another tool call's result on the way.
+    """
+
+    side: str
+    source: str
+    source_class: str
+    nodes: tuple[str, ...]
+    confidence: str
+    cross_tool_chain: bool
+
+
+@dataclass(frozen=True)
+class Attribution:
+    """Where one violation came from: a trail per source its witnesses lead back to.
+
+    ``trails`` is empty only when the witnesses lead nowhere (a node missing from the graph, or a
+    violation kind with no label side); the analysis then reports an ``unattributed`` anomaly, so
+    the gap is never read as "no source".
+    """
+
+    violation: str
+    node: str
+    trails: tuple[Trail, ...]
+
+
+@dataclass(frozen=True)
+class Incident:
+    """The violations that one source caused, as written to the report.
+
+    ``source`` is ``{"node", "class", "server", "tool", "call_id"}``; ``violations`` lists the
+    violation ids in report order; ``paths`` maps each violation id to its trails from this source
+    (``{"side", "nodes", "confidence", "cross_tool_chain"}``). ``confidence`` is the strongest of
+    those trails' confidences: the incident is as well evidenced as its best-evidenced violation.
+    ``cross_tool_chain`` is true when any of its trails is one.
+    """
+
+    id: str
+    source: dict[str, Any]
+    cross_tool_chain: bool
+    violations: list[str]
+    paths: dict[str, list[dict[str, Any]]]
+    confidence: str
 
 
 @dataclass
@@ -219,15 +277,15 @@ class Analysis:
     """The result of analyzing one session, as written to ``analysis.json``.
 
     ``unresolved`` lists the tool calls the dependency analyzer could not decide, each with its call
-    id, step and reason; their inferred edges are missing, never assumed absent. Incidents are
-    filled in by Phase 6; until then they are empty.
+    id, step and reason; their inferred edges are missing, never assumed absent. ``incidents``
+    groups the violations by the source they were attributed to.
     """
 
     session_id: str
     versions: dict[str, Any]
     anomalies: list[Anomaly] = field(default_factory=list)
     violations: list[Violation] = field(default_factory=list)
-    incidents: list[dict[str, Any]] = field(default_factory=list)
+    incidents: list[Incident] = field(default_factory=list)
     unsourced: list[str] = field(default_factory=list)
     unresolved: list[dict[str, Any]] = field(default_factory=list)
     graph: dict[str, Any] = field(default_factory=dict)

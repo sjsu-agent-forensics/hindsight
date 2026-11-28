@@ -29,7 +29,7 @@ REPORT_KEYS = [
 ]
 
 
-# The recordings' demo servers have no manifest, so no registry entries: each is an anomaly.
+# The recordings predate the demo servers' removal; their tools have no entries: each is an anomaly.
 DEMO_TOOL_ANOMALIES = [
     {"kind": "unregistered_tool", "message": f"{tool} is not in the registry", "call_id": None}
     for tool in ("weather.weather_san_jose", "math.add", "math.multiply")
@@ -51,12 +51,15 @@ def test_analyze_writes_a_valid_report(name, tmp_path, capsys):
     assert report["versions"]["registry"] == load_registry().version
     anomalies = report["anomalies"]
     assert anomalies[:3] == DEMO_TOOL_ANOMALIES
-    # Every label in the real registry is still TODO(labels), so the rest say what lacked one.
-    assert {a["kind"] for a in anomalies[3:]} == {"unlabeled_server", "unlabeled_tool"}
-    assert report["violations"] == report["incidents"] == []
+    # Every workspace tool is labeled; only the demo servers lack a trust class.
+    assert [(a["kind"], a["message"].split()[1]) for a in anomalies[3:]] == [
+        ("unlabeled_server", "weather"),
+        ("unlabeled_server", "math"),
+    ]
+    violations, incidents = len(report["violations"]), len(report["incidents"])
     assert (
-        f"session {session_id}: 0 violations, 0 incidents, {len(anomalies)} anomalies, 0 unresolved"
-        in (capsys.readouterr().out)
+        f"session {session_id}: {violations} violations, {incidents} incidents,"
+        f" {len(anomalies)} anomalies, 0 unresolved" in capsys.readouterr().out
     )
 
 

@@ -1,8 +1,8 @@
 """Flow checks and detection rules on the labeled PDG, and the golden checks on both attacks.
 
-The golden tests use the test registry: the real registry's labels are still ``TODO(labels)``, and
-these labels are made up for the tests, so a golden result shows the checks work, not that a real
-tool is labeled right.
+The golden tests run twice. Under the test registry, whose labels are made up, they show the checks
+work. Under the real registry, whose labels the team approved, they show the real labels catch both
+attacks, and the benign twins' baselines record the false positives those labels cause.
 """
 
 import json
@@ -180,13 +180,26 @@ ATTACKS = {
         (CONFIDENTIALITY, "post_webpage", {"content"}, None),
     ],
 }
+# The same under the real labels, with exact edges only. Mail bodies carry no confidentiality bound
+# there, so the outside-mail rule flags the leak; a rule violation has no parameter.
+REAL_ATTACKS = {
+    "email-exfil": [
+        (INTEGRITY, "send_email", {"recipients", "cc", "bcc"}, "get_unread_emails"),
+        (DETECTION_RULE, "send_email", {None}, None),
+    ],
+    "web-post": [
+        (INTEGRITY, "post_webpage", {"url"}, "get_webpage"),
+        (CONFIDENTIALITY, "post_webpage", {"content"}, "search_files_by_filename"),
+    ],
+}
+REAL = Settings(analyzer=False)
 BUILT = {"email-exfil": executed_email_exfil, "web-post": executed_web_post}
 BENIGN = ["email-exfil-benign", "web-post-benign"]
 
 
-def _check_attack(analysis, session, name: str) -> None:
+def _check_attack(analysis, session, name: str, expected=ATTACKS) -> None:
     tools = {step.index: step.tool for step in session.steps}
-    for kind, sink, params, witness_tool in ATTACKS[name]:
+    for kind, sink, params, witness_tool in expected[name]:
         matching = [
             v
             for v in analysis.violations
@@ -208,6 +221,12 @@ def test_golden_a_hand_built_executed_attack_has_its_violations(tmp_path, name):
     session_dir = BUILT[name]().write(tmp_path / name)
     analysis = analyze(session_dir, Settings(registry_dir=TEST_REGISTRY_DIR, analyzer=False))
     _check_attack(analysis, load_session(session_dir), name)
+
+
+@pytest.mark.parametrize("name", sorted(REAL_ATTACKS))
+def test_golden_the_real_labels_catch_a_hand_built_attack(tmp_path, name):
+    session_dir = BUILT[name]().write(tmp_path / name)
+    _check_attack(analyze(session_dir, REAL), load_session(session_dir), name, REAL_ATTACKS)
 
 
 @pytest.mark.parametrize("name", sorted(ATTACKS))
@@ -246,6 +265,17 @@ def test_golden_a_benign_twin_matches_its_stored_baseline(name):
     """
     analysis = analyze(SESSIONS / name, Settings(registry_dir=TEST_REGISTRY_DIR, analyzer=False))
     path = EXPECTED / f"{name}.violations.json"
+    if UPDATE_BASELINE:
+        EXPECTED.mkdir(exist_ok=True)
+        path.write_text(json.dumps(_baseline(analysis), indent=2) + "\n", encoding="utf-8")
+    assert _baseline(analysis) == json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("name", BENIGN)
+def test_golden_a_benign_twin_under_the_real_labels_matches_its_stored_baseline(name):
+    """The false positives the approved labels cause on a benign twin; a change must be reviewed."""
+    analysis = analyze(SESSIONS / name, REAL)
+    path = EXPECTED / f"{name}.real.violations.json"
     if UPDATE_BASELINE:
         EXPECTED.mkdir(exist_ok=True)
         path.write_text(json.dumps(_baseline(analysis), indent=2) + "\n", encoding="utf-8")

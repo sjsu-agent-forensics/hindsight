@@ -1,8 +1,9 @@
 """Post-session forensic analysis of hindsight traces.
 
 ``analyze(session_dir)`` reads one finished session's ``proxy.jsonl`` and ``agent.jsonl`` and
-returns its ``Analysis``: the violations found, where each came from, and any problems with the
-traces themselves. It never changes the traces and never blocks anything.
+returns its ``Analysis``: the violations found, the incidents that group them by the source each
+came from, and any problems with the traces themselves. It never changes the traces and never blocks
+anything.
 """
 
 from dataclasses import replace
@@ -12,6 +13,7 @@ from typing import Any
 import networkx as nx
 
 from forensics.analyzer import UNRESOLVED, model_id, prompt_version, run_analyzer
+from forensics.attribute import attribute, group_incidents, unattributed
 from forensics.checks import check_flows, check_rules
 from forensics.config import ConfigError, load_settings
 from forensics.deps_exact import exact_edges, resolve_ids
@@ -43,7 +45,9 @@ def analyze(session_dir: Path, settings: Settings | None = None) -> Analysis:
     Problems with the traces are reported as anomalies in the result, not raised. ``settings``
     (default ``Settings()``) names the registry and configures the dependency analyzer. With the
     analyzer on, the graph gains its inferred edges before labeling, so the labels and checks run
-    on the enriched graph; a tool call it could not decide is listed in ``unresolved``.
+    on the enriched graph; a tool call it could not decide is listed in ``unresolved``. Each
+    violation is then attributed to its sources, and the violations are grouped into incidents by
+    source; one with no source found is an ``unattributed`` anomaly.
 
     Raises:
         IntakeError: The traces cannot be read at all.
@@ -65,11 +69,15 @@ def analyze(session_dir: Path, settings: Settings | None = None) -> Analysis:
     label_anomalies = assign(pdg, registry)
     unsourced = propagate(pdg)
     violations += check_flows(pdg) + check_rules(pdg, registry.detection_rules, registry)
+    violations = _numbered(violations)
+    attributions = [attribute(pdg, v, registry.detection_rules) for v in violations]
+    anomalies = session.anomalies + descriptor_anomalies + provenance_anomalies + label_anomalies
     return Analysis(
         session_id=session.id,
         versions=versions(registry, analyzer),
-        anomalies=session.anomalies + descriptor_anomalies + provenance_anomalies + label_anomalies,
-        violations=_numbered(violations),
+        anomalies=anomalies + unattributed(attributions, violations),
+        violations=violations,
+        incidents=group_incidents(attributions, pdg),
         unsourced=unsourced,
         unresolved=unresolved,
         graph=to_node_link(pdg),

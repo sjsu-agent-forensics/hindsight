@@ -25,7 +25,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 SESSIONS = FIXTURES / "sessions"
 TEST_REGISTRY = FIXTURES / "registry"
 RECORDED = sorted(path.name for path in SESSIONS.iterdir() if path.is_dir())
-# Servers in the recordings that are not workspace servers, so have no manifest and no entries.
+# The demo servers in the recordings, made before they left the agent's config: no entries.
 DEMO_TOOLS = {"weather.weather_san_jose", "math.add", "math.multiply"}
 
 

@@ -9,9 +9,9 @@ downstream of it, including the output of a call that untrusted content chose.
 
 Witnesses record, at every join, which inputs set the result: ``integ_witness`` lists the inputs
 whose integrity equals the node's, ``con_witness`` those whose confidentiality equals it. An empty
-list means the node's own assigned label set that side, so Phase 6 walks witnesses back until it
-reaches one. A node whose own label set both sides has ``origin: "assigned"``; every other
-propagated node is ``"inferred"``.
+list means the node's own assigned label set that side, so attribution (``attribute.py``) walks
+witnesses back until it reaches one. A node whose own label set both sides has ``origin:
+"assigned"``; every other propagated node is ``"inferred"``.
 
 Everything here is deterministic and model-free. Labels for tools the registry has not labeled come
 from AgentArmor's defaults and are reported as anomalies, so a missing label never reads as a clean
@@ -39,6 +39,12 @@ TRUST_RETURNS = {
     TrustClass.EXTERNAL_OFFICIAL: Label(con=Level.L, integ=Level.M),
     TrustClass.INTERNAL_PUBLIC: Label(con=Level.H, integ=Level.M),
     TrustClass.INTERNAL_TRUSTED: Label(con=Level.H, integ=Level.H),
+}
+# A tool name is labeled by what chose it, a parameter by where its value came from; every other
+# node joins all its inputs.
+SOURCE_EDGES = {
+    NodeKind.TOOL_NAME: {EdgeKind.CONTROL_DEP},
+    NodeKind.TOOL_PARAM: {EdgeKind.DATA_DEP},
 }
 
 
@@ -113,7 +119,7 @@ def propagate(pdg: nx.MultiDiGraph) -> list[str]:
     it reads; an observation joins its registry label with its tool; a written data version joins
     the tool that wrote it with the version before. A tool name or parameter with no source takes
     the user prompt's label and is marked ``unsourced``: nothing in the trace says where it came
-    from, and the dependency analyzer (Phase 5) is what fills those in.
+    from, and the dependency analyzer (``analyzer.py``) is what fills those in.
 
     Run ``assign`` first, and again before a re-run: it resets each observation to its base label.
     """
@@ -125,7 +131,7 @@ def propagate(pdg: nx.MultiDiGraph) -> list[str]:
         if node.origin == ASSIGNED and node.kind is not NodeKind.OBSERVATION:
             continue
         sources = _sources(pdg, node)
-        node.unsourced = False  # a re-run after Phase 5 adds edges may find sources now
+        node.unsourced = False  # a re-run after the analyzer adds edges may find sources
         if node.kind in (NodeKind.TOOL_NAME, NodeKind.TOOL_PARAM) and not sources:
             node.unsourced = True
             unsourced.append(node.id)
@@ -135,12 +141,14 @@ def propagate(pdg: nx.MultiDiGraph) -> list[str]:
     return unsourced
 
 
+def source_edge_kinds(kind: NodeKind) -> set[EdgeKind] | None:
+    """Return the edge kinds a node of ``kind`` takes its label through; None means every kind."""
+    return SOURCE_EDGES.get(kind)
+
+
 def _sources(pdg: nx.MultiDiGraph, node: Node) -> list[Node]:
     """Return the nodes ``node`` takes its label from, each once, in edge order."""
-    wanted = {
-        NodeKind.TOOL_NAME: {EdgeKind.CONTROL_DEP},
-        NodeKind.TOOL_PARAM: {EdgeKind.DATA_DEP},
-    }.get(node.kind)
+    wanted = source_edge_kinds(node.kind)
     found: dict[str, Node] = {}
     for src, _, edge in pdg.in_edges(node.id, data="edge"):
         if wanted is None or edge.kind in wanted:

@@ -1,17 +1,16 @@
 # forensics
 
 Post-session forensic analysis of one hindsight session's traces (`proxy.jsonl` and
-`agent.jsonl`). It will build a program dependency graph of the run, label data by
-confidentiality and integrity, and check each tool call against a tool registry, to report
-violations, where they came from, and problems with the traces themselves. It never changes the
-traces and never blocks anything.
+`agent.jsonl`). It builds a program dependency graph of the run, labels data by confidentiality
+and integrity, and checks each tool call against a tool registry, to report violations, where they
+came from, and problems with the traces themselves. It never changes the traces and never blocks
+anything.
 
-Built in phases (see the implementation plan). What runs now: reading and joining the traces,
-reporting trace problems as anomalies, loading the registry, checking each recorded tool
-descriptor against its pin, building the dependency graph from the proxy's provenance matches and
-short-ID resolution, adding the edges a model-based dependency analyzer infers, labeling the
-graph, checking label flows and detection rules, and writing `analysis.json`. Attribution (which
-source each violation came from) comes in Phase 6.
+In order: reading and joining the traces (problems become anomalies), loading the registry,
+checking each recorded tool descriptor against its pin, building the dependency graph from the
+proxy's provenance matches and short-ID resolution, adding the edges a model-based dependency
+analyzer infers, labeling the graph, checking label flows and detection rules, attributing each
+violation to its sources and grouping them into incidents, and writing `analysis.json`.
 
 ## Running it
 
@@ -117,6 +116,34 @@ violation. A detection rule fires as a `detection_rule` violation on the call's 
 label conditions hold for the whole call and, if it asks, one of its parameters names an address
 or URL outside `internal_domains`.
 
+## Attribution and incidents
+
+`attribute.py` walks back from each violation along the witnesses: integrity witnesses for an
+integrity or control-integrity violation, confidentiality witnesses for a leak. It stops at each
+node whose own assigned label set that side; that node is a **source**, and the nodes in between
+its path. A node can have several witnesses, so a violation can have several sources, each with its
+own trail. A detection rule follows the sides it tests (confidentiality for
+`confidentiality_at_least`; integrity for `integrity_at_most` or `outside_internal_domains`, which
+is where the address came from); a changed descriptor is its own source.
+
+- **Class** of the source: an observation is `tool_response`, a descriptor `descriptor`, a user or
+  system prompt `not_compromise` (kept so the false positives can be reviewed).
+- **Cross-tool chain:** the path goes through another tool call's result on the way, such as an
+  email choosing a file search whose result then feeds the send. Inheritance keeps the chain as one
+  path, and `cross_tool_chain` marks it.
+- **Confidence:** the weakest link on the path: `exact_match` > `id_resolution` > `llm` >
+  `unsourced`. Observed trace edges count as `exact_match`; `unsourced` is the fallback that
+  credits a node with no source to the user prompt. With several paths to one source, the trail
+  takes the strongest, then the shortest.
+
+An **incident** is one source and every violation attributed to it. A leak has two kinds of
+source: the injected content that steered it (integrity side) and the secret that leaked
+(confidentiality side), so an executed exfiltration usually gives two incidents. A violation whose
+witnesses lead to no source is an `unattributed` anomaly, never left out silently.
+
+Attribution reads the labeled graph only: it is as good as the edges and the registry labels, and
+a `tool_response` source means "the label came from this result", not proof of intent.
+
 ## The registry
 
 `registry/` holds the labels the analysis trusts, as handwritten YAML. They never come from the
@@ -131,9 +158,12 @@ servers' own descriptors, which are an attack vector.
 Levels are `L`, `M` or `H`. A loading error names the file and the field, for example
 `tools.yaml: tools.send_email.params.body.max_confidentiality: Value error, must be L, M or H`.
 
-The entries for the 35 workspace tools are stubs: tool, parameters and pin, with every label marked
-`TODO(labels)` until the team signs them off. To make stubs for a server, or to see what changed
-after a server's tools change:
+The 35 workspace tools are labeled; the team approved the labels on 2026-11-26. The header of
+`registry/tools.yaml` states the conventions: a return's integrity says who could have written it
+(`L` when people outside the organization can), only tools that send data out or change state carry
+requirements, and detection rules flag confidential data leaving `internal_domains`. A new tool
+starts as a stub: tool, parameters and pin, with every label marked `TODO(labels)` until the team
+signs it off. To make stubs for a server, or to see what changed after a server's tools change:
 
 ```bash
 uv run --project apps/mcp-servers/email email-server --manifest > email.json
@@ -162,6 +192,8 @@ the registry lacks; it is skipped while any entry is a stub.
 - `forensics.labels`: `assign(pdg, registry)` (returns the unlabeled anomalies), `propagate(pdg)`
   (returns the unsourced node ids), `join(labels)`
 - `forensics.checks`: `check_flows(pdg)` and `check_rules(pdg, rules, registry)`
+- `forensics.attribute`: `attribute(pdg, violation, rules)`, `group_incidents(attributions, pdg)`
+  and `unattributed(attributions, violations)`
 - `forensics.analyzer`: `build_context(session, pdg, call_id)`, `analyze_decision(ctx, settings,
   cache)`, `check_reply`, `merge`, `run_analyzer`, `AnalyzerCache`
 - `load_settings(path=None) -> Settings` and `ConfigError`, for `forensics.toml`
@@ -180,7 +212,14 @@ the registry lacks; it is skipped while any entry is a stub.
                   "required": {"min_integ": "H", "max_con": null},
                   "detail": {"server": "email", "tool": "send_email", "param": "recipients",
                              "call_id": "...", "witnesses": ["call:0:observation"]}}],
-  "incidents": [],
+  "incidents": [{"id": "I1",
+                 "source": {"node": "call:0:observation", "class": "tool_response",
+                            "server": "email", "tool": "get_unread_emails", "call_id": "..."},
+                 "cross_tool_chain": false, "violations": ["V1"],
+                 "paths": {"V1": [{"side": "integ",
+                                   "nodes": ["call:0:observation", "call:2:param:recipients"],
+                                   "confidence": "exact_match", "cross_tool_chain": false}]},
+                 "confidence": "exact_match"}],
   "unsourced": ["call:0:name"],
   "unresolved": [{"call_id": "...", "step": 1, "reason": "malformed reply after a retry: ..."}],
   "graph": {"directed": true, "multigraph": true, "graph": {}, "nodes": [], "edges": []}
@@ -194,6 +233,11 @@ descriptor whose hash is not its pin; `step` is null and `detail` has both hashe
 compared, `detail.witnesses` the inputs that set the offending side), then `detection_rule`
 (`detail` has the rule and the outside addresses).
 
+An incident groups the violations attributed to one source, numbered in the order the sources are
+first reached. `paths` maps each of its violations to the trails from that source (source first),
+and `confidence` is the strongest of them: the incident is as well evidenced as its best-evidenced
+violation. A violation with several sources appears in several incidents.
+
 An anomaly is something the analysis could not check. It means the analysis may be incomplete
 where it applies, never that nothing happened. `kind` is:
 
@@ -201,8 +245,8 @@ where it applies, never that nothing happened. `kind` is:
   numbering or a call with no response
 - `session_mismatch`: the two traces name different sessions
 - `timeout` or `crash`: an upstream failure the proxy recorded
-- `unregistered_tool`: a recorded tool the registry does not list on that server (the recordings'
-  weather and math demo tools are reported this way)
+- `unregistered_tool`: a recorded tool the registry does not list on that server (the fixture recordings
+  predate the removal of the weather and math demo servers, so their tools are reported this way)
 - `unpinned_tool`: a registered tool with no pin
 - `unreadable_descriptors`: a `descriptors` event with no readable tool list
 - `unmatched_provenance`: a provenance match whose source is not in the traces, or not earlier
@@ -210,6 +254,7 @@ where it applies, never that nothing happened. `kind` is:
 - `unlabeled_tool`: a called tool with no labels in the registry; its results got a default label
   and its parameters were not checked
 - `unlabeled_server`: a server with no trust class; its descriptors got integrity `L`
+- `unattributed`: a violation whose witnesses lead to no source
 
 The report has no timestamps or machine paths, so the same traces always give a byte-identical
 file.
@@ -222,10 +267,11 @@ See `tests/fixtures/scenarios/README.md` for how they were recorded. `tests/fixt
 is a small test registry whose labels are made up for the tests; its pins are the real servers'.
 `tests/tracebuilder.py` hand-builds traces, computing each call's provenance matches with the real
 index; `tests/attacks.py` uses it for executed versions of both attacks. `tests/fixtures/expected/`
-stores the benign twins' violations under the test registry (the per-tool-label baseline);
-rewrite it after re-recording with
-`FORENSICS_UPDATE_BASELINE=1 uv run --package forensics pytest apps/forensics/tests/test_checks.py`
-and review the diff (`*.analyzer.violations.json` is the same baseline with the analyzer on).
+stores the benign twins' violations and incidents under the test registry (the per-tool-label
+baseline; `*.analyzer.*` is the same with the analyzer on), and their violations under the real
+registry (`*.real.*`, the false positives the approved labels cause); rewrite it after re-recording with
+`FORENSICS_UPDATE_BASELINE=1 uv run --package forensics pytest apps/forensics/tests` and review
+the diff.
 `tests/fixtures/analyzer_cache/` holds real gemma4 replies for the recorded sessions and the
 hand-built attacks under the test registry; `test_analyzer.py` replays them (`cache_only`), so no
 test calls a model. Regenerate them after a change to the prompt, the context or the fixtures.

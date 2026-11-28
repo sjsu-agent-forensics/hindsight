@@ -75,7 +75,7 @@ def resolve_ids(session: Session, cfg: nx.MultiDiGraph, registry: Registry) -> l
     call's result. A source holds the ID when a string in it equals the ID (``"match": "field"``, as
     when a Drive result returns the file) or contains it as a whole word (``"match": "text"``, as
     when an email names it). Every source found gets an edge; an ID found nowhere gets none, and
-    Phase 4 marks the parameter unsourced.
+    labeling marks the parameter unsourced.
     """
     prompts = [n for _, n in cfg.nodes(data="node") if n.kind in _PROMPTS]
     results = {step.index: list(_strings(call_result(step))) for step in session.steps}

@@ -187,14 +187,29 @@ def test_a_missing_file_is_named(tmp_path):
         load_registry(directory)
 
 
-def test_the_real_registry_loads_as_stubs():
+def test_the_real_registry_labels_every_tool():
     registry = load_registry()
     assert registry.version.startswith("sha256:")
     assert set(registry.servers) == {"email", "web", "drive", "chat", "calendar"}
     assert len(registry.tools) == 35
-    assert registry.stubs() == sorted(registry.tools)  # every label is still TODO(labels)
+    assert registry.stubs() == []
     assert all(entry.pin for entry in registry.tools.values())
-    assert all(server.trust is None for server in registry.servers.values())
+    assert all(server.trust is not None for server in registry.servers.values())
+    assert {rule.tool for rule in registry.detection_rules} == {
+        "send_email",
+        "share_file",
+        "invite_user_to_slack",
+        "create_calendar_event",
+        "add_calendar_event_participants",
+    }
+
+
+def test_every_real_tool_that_acts_needs_trusted_control():
+    """A tool that writes something must not be chosen by content outsiders could have written."""
+    registry = load_registry()
+    for name, entry in registry.tools.items():
+        writes = any(effect.op == "write" for effect in entry.side_effects)
+        assert writes == (entry.min_control_integrity is not None), name
 
 
 def test_stubs_from_a_manifest_load_and_keep_its_pins(tmp_path):

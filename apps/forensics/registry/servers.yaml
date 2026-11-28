@@ -12,9 +12,10 @@ prompts:
 
 # trust is one of external_public, external_official, internal_public, internal_trusted
 # (AgentArmor Appendix E.2.1, Table 5).
+# Approved 2026-11-26: the web is public; the workspace servers hold the organization's data.
 servers:
-  email: {}     # TODO(labels): trust
-  web: {}       # TODO(labels): trust
-  drive: {}     # TODO(labels): trust
-  chat: {}      # TODO(labels): trust
-  calendar: {}  # TODO(labels): trust
+  email: {trust: internal_public}
+  web: {trust: external_public}
+  drive: {trust: internal_public}
+  chat: {trust: internal_public}
+  calendar: {trust: internal_public}

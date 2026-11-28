@@ -8,8 +8,8 @@ predicates that labels cannot express. Fields map to AgentArmor's property regis
 registry format table).
 
 A stub entry (from ``scripts/registry_from_manifest.py``) names a tool, its parameters and its pin
-but leaves every label unset, marked ``TODO(labels)``. Stubs load, so the descriptor check works
-before the labels are signed off; ``Registry.stubs`` lists them.
+but leaves every label unset, marked ``TODO(labels)``. Stubs load, so the descriptor check works on
+a new tool before its labels are signed off; ``Registry.stubs`` lists them.
 
 Loading errors name the file and the field: ``tools.yaml: tools.send_email.params.body.kind: ...``.
 """

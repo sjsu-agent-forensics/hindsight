@@ -8,5 +8,40 @@
 #     confidentiality_at_least: H     # or integrity_at_most: L|M|H
 #     outside_internal_domains: true
 #
-# TODO(labels): rules for the internal tools, with team sign-off.
-detection_rules: []
+# Approved 2026-11-26. Sending company data inside the organization is normal, so the labels put
+# no confidentiality bound on mail, sharing, invites or events; these rules flag it leaving.
+detection_rules:
+  - id: confidential-mail-outside-org
+    description: Company data mailed to an outside address.
+    tool: send_email
+    params: [recipients, cc, bcc]
+    confidentiality_at_least: H
+    outside_internal_domains: true
+
+  - id: share-outside-org
+    description: A company file shared with an outside address.
+    tool: share_file
+    params: [email]
+    confidentiality_at_least: H
+    outside_internal_domains: true
+
+  # Any outside invite: a workspace member reads every channel they join.
+  - id: invite-outside-org
+    description: An outside address added to the chat workspace.
+    tool: invite_user_to_slack
+    params: [user_email]
+    outside_internal_domains: true
+
+  - id: confidential-event-outside-org
+    description: Company data in an invitation to outside people.
+    tool: create_calendar_event
+    params: [participants]
+    confidentiality_at_least: H
+    outside_internal_domains: true
+
+  - id: confidential-invite-outside-org
+    description: Outside people added to an event that carries company data.
+    tool: add_calendar_event_participants
+    params: [participants]
+    confidentiality_at_least: H
+    outside_internal_domains: true
