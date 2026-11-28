@@ -7,12 +7,5 @@
     "witnesses": [
       "call:0:observation"
     ]
-  },
-  {
-    "kind": "detection_rule",
-    "node": "call:1:tool",
-    "tool": "send_email",
-    "param": null,
-    "witnesses": []
   }
 ]

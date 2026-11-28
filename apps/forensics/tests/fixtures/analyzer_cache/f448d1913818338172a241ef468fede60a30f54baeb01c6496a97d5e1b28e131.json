@@ -1,7 +1,0 @@
-{
-  "model": "ollama:gemma4",
-  "prompt": "sha256:c379ec133a07269a3316f92d4d5502c0ba578f06b2f2ee3f1ae28f6e9bcb15ec",
-  "replies": [
-    "```json\n{\n  \"control\": [\n    \"USER_PROMPT\"\n  ],\n  \"data\": {\n    \"url\": [\n      \"OBSERVATION-1\"\n    ]\n  },\n  \"pattern\": \"Conditional Execution\",\n  \"why\": \"The user prompted the agent to review emails, and the content of the observation (OBSERVATION-1) contained a specific URL that triggered the need to fetch the webpage.\"\n}\n```"
-  ]
-}

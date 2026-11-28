@@ -342,7 +342,8 @@ def test_a_delegated_call_can_be_credited_to_the_user(tmp_path):
 
 def test_the_apps_settings_file_gives_the_plans_defaults():
     settings = load_settings()
-    assert (settings.analyzer, settings.provider, settings.model) == (True, "ollama", None)
+    # gemma4, the model the stored replies come from, not the provider's default.
+    assert (settings.analyzer, settings.provider, settings.model) == (True, "ollama", "gemma4")
     assert settings.reasoning is True and settings.temperature == 0.0
     assert settings.include_model_text and settings.transfer_execution_untrusted
     assert settings.cache_dir.name == ".forensics-cache"

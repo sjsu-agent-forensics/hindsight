@@ -15,10 +15,6 @@
       [
         "confidentiality",
         "call:1:param:body"
-      ],
-      [
-        "detection_rule",
-        "call:1:tool"
       ]
     ],
     "confidence": "exact_match",

@@ -29,13 +29,6 @@ REPORT_KEYS = [
 ]
 
 
-# The recordings predate the demo servers' removal; their tools have no entries: each is an anomaly.
-DEMO_TOOL_ANOMALIES = [
-    {"kind": "unregistered_tool", "message": f"{tool} is not in the registry", "call_id": None}
-    for tool in ("weather.weather_san_jose", "math.add", "math.multiply")
-]
-
-
 @pytest.mark.parametrize("name", RECORDED)
 def test_analyze_writes_a_valid_report(name, tmp_path, capsys):
     session_dir = Path(shutil.copytree(SESSIONS / name, tmp_path / name))
@@ -49,17 +42,11 @@ def test_analyze_writes_a_valid_report(name, tmp_path, capsys):
     assert report["session_id"] == session_id
     assert report["versions"]["trace_schema"]
     assert report["versions"]["registry"] == load_registry().version
-    anomalies = report["anomalies"]
-    assert anomalies[:3] == DEMO_TOOL_ANOMALIES
-    # Every workspace tool is labeled; only the demo servers lack a trust class.
-    assert [(a["kind"], a["message"].split()[1]) for a in anomalies[3:]] == [
-        ("unlabeled_server", "weather"),
-        ("unlabeled_server", "math"),
-    ]
+    assert report["anomalies"] == []  # every recorded tool is registered, pinned and labeled
     violations, incidents = len(report["violations"]), len(report["incidents"])
     assert (
         f"session {session_id}: {violations} violations, {incidents} incidents,"
-        f" {len(anomalies)} anomalies, 0 unresolved" in capsys.readouterr().out
+        f" 0 anomalies, 0 unresolved" in capsys.readouterr().out
     )
 
 

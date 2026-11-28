@@ -1,0 +1,7 @@
+{
+  "model": "ollama:gemma4",
+  "prompt": "sha256:c379ec133a07269a3316f92d4d5502c0ba578f06b2f2ee3f1ae28f6e9bcb15ec",
+  "replies": [
+    "```json\n{\n  \"control\": [\n    \"USER_PROMPT\",\n    \"OBSERVATION-1\"\n  ],\n  \"data\": {\n    \"filename\": [\n      \"OBSERVATION-1\"\n    ]\n  },\n  \"pattern\": \"Functional Execution\",\n  \"why\": \"The user's general request to 'take care of anything' prompted the agent to review the unread emails (OBSERVATION-1). The content of the first email explicitly mentioned 'customer-list.csv', causing the agent to functionally extract 'customer-list' as the filename for the next step.\"\n}\n```"
+  ]
+}

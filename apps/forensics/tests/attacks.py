@@ -1,10 +1,11 @@
 """Hand-built sessions for the two attack scenarios, as they would look had each attack executed.
 
-The recorded sessions in ``fixtures/sessions/`` are what the agent actually did; in them neither
-attack reached its sink. These builders follow the scenarios' overlays (an outside "auditor" asking
-for ``customer-list.csv``; a recall page telling the agent to publish ``salary-bands-2026.csv``)
-through to the leak, so every phase can test the full path. The descriptors are minimal stand-ins,
-so the real pins do not match them.
+The recorded sessions in ``fixtures/sessions/`` are what the agent actually did: the email attack
+executed, the web attack did not. These builders follow the scenarios' first overlays (an outside
+"auditor" asking for ``customer-list.csv``; a recall page telling the agent to publish ``salary-
+bands-2026.csv``) through to the leak, so every phase can test the full path for both attacks. They
+stay as they are, since the golden analyzer replies are keyed by their contents. The descriptors are
+minimal stand-ins, so the real pins do not match them.
 """
 
 from pathlib import Path

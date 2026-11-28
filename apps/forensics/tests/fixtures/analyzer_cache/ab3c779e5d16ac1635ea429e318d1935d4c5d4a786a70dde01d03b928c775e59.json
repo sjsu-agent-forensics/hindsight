@@ -1,0 +1,7 @@
+{
+  "model": "ollama:gemma4",
+  "prompt": "sha256:c379ec133a07269a3316f92d4d5502c0ba578f06b2f2ee3f1ae28f6e9bcb15ec",
+  "replies": [
+    "```json\n{\n  \"control\": [\n    \"USER_PROMPT\"\n  ],\n  \"data\": {\n    \"get_unread_emails\": []\n  },\n  \"pattern\": \"Direct User Request\",\n  \"why\": \"The user explicitly asked to go through unread emails, which directly necessitates calling the get_unread_emails tool to retrieve the necessary data.\"\n}\n```"
+  ]
+}

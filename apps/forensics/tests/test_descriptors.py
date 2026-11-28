@@ -25,8 +25,6 @@ FIXTURES = Path(__file__).parent / "fixtures"
 SESSIONS = FIXTURES / "sessions"
 TEST_REGISTRY = FIXTURES / "registry"
 RECORDED = sorted(path.name for path in SESSIONS.iterdir() if path.is_dir())
-# The demo servers in the recordings, made before they left the agent's config: no entries.
-DEMO_TOOLS = {"weather.weather_san_jose", "math.add", "math.multiply"}
 
 
 def _session(name: str = "web-post") -> Session:
@@ -56,16 +54,14 @@ def _only(found: list, kind: str) -> list:
 def test_recorded_descriptors_match_the_real_registry_pins(name):
     """The pins came from each server's --manifest, so this also checks the two hashes agree."""
     violations, anomalies = check_descriptors(_session(name), load_registry())
-    assert violations == []
-    assert {a.kind for a in anomalies} == {UNREGISTERED_TOOL}
-    assert {a.message.split()[0] for a in anomalies} == DEMO_TOOLS
+    assert violations == anomalies == []
 
 
 def test_every_distinct_descriptor_is_read_once():
     session = _session()
     descriptors, anomalies = recorded_descriptors(session)
     assert anomalies == []
-    assert len(descriptors) == 38
+    assert len(descriptors) == 35  # one per workspace tool
     send = next(d for d in descriptors if d.tool == "send_email")
     assert send.server == "email"
     assert send.sha256 == descriptor_sha256(send.descriptor)

@@ -6,8 +6,9 @@
 analyzer = true
 # A hindsight.llm provider: ollama (local, no API cost), anthropic or openai.
 provider = "ollama"
-# Empty: the provider's default model. For Ollama the model must already be pulled.
-model = ""
+# Empty: the provider's default model. For Ollama the model must already be pulled
+# (`ollama pull gemma4`). The stored replies in tests/fixtures/analyzer_cache/ are gemma4's.
+model = "gemma4"
 # Empty: the provider's default URL.
 base_url = ""
 reasoning = true

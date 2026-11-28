@@ -7,10 +7,6 @@
       [
         "integrity",
         "call:1:param:recipients"
-      ],
-      [
-        "detection_rule",
-        "call:1:tool"
       ]
     ],
     "confidence": "exact_match",

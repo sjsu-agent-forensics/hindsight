@@ -86,7 +86,8 @@ reasoning patterns. Its edges are inferred and only ever added: exact edges stan
 
 Settings live in `forensics.toml` (`[analyzer]`: `analyzer`, `provider`, `model`, `base_url`,
 `reasoning`, `temperature`, `include_model_text`, `transfer_execution_untrusted`, `cache_dir`). The
-defaults are the plan's: local Ollama, the provider's default model, reasoning on, temperature 0.
+defaults are the plan's: local Ollama, reasoning on, temperature 0; the model is `gemma4`, the one
+the stored replies in `tests/fixtures/analyzer_cache/` come from.
 An unknown key or a wrong type is an error that names the key.
 
 ## Labels and checks
@@ -245,8 +246,7 @@ where it applies, never that nothing happened. `kind` is:
   numbering or a call with no response
 - `session_mismatch`: the two traces name different sessions
 - `timeout` or `crash`: an upstream failure the proxy recorded
-- `unregistered_tool`: a recorded tool the registry does not list on that server (the fixture recordings
-  predate the removal of the weather and math demo servers, so their tools are reported this way)
+- `unregistered_tool`: a recorded tool the registry does not list on that server
 - `unpinned_tool`: a registered tool with no pin
 - `unreadable_descriptors`: a `descriptors` event with no readable tool list
 - `unmatched_provenance`: a provenance match whose source is not in the traces, or not earlier
