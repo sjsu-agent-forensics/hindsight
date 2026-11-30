@@ -1,0 +1,13 @@
+# forensics analyze --config for the AgentDojo evaluation's gemma4 analyzer pass.
+# Local, no API cost; the committed forensics default.
+# The two passes differ only in provider and model; everything else is forensics.toml's default.
+[analyzer]
+analyzer = true
+provider = "ollama"
+model = "gemma4"
+base_url = ""
+reasoning = true
+temperature = 0.0
+include_model_text = true
+transfer_execution_untrusted = true
+cache_dir = "../../../.forensics-cache"

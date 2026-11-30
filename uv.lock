@@ -13,6 +13,7 @@ members = [
     "forensics",
     "hindsight",
     "hindsight-core",
+    "hindsight-eval",
     "interposer",
     "launcher",
     "mcp-enabled-agent",
@@ -530,6 +531,31 @@ requires-dist = [
     { name = "langchain-openai", specifier = ">=1.7.0" },
     { name = "langgraph", specifier = ">=1.2.11" },
 ]
+
+[[package]]
+name = "hindsight-eval"
+version = "0.1.0"
+source = { editable = "apps/eval" }
+dependencies = [
+    { name = "provenance" },
+    { name = "pyyaml" },
+    { name = "trace-schema" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "provenance", editable = "packages/provenance" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "trace-schema", editable = "packages/trace-schema" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=8" }]
 
 [[package]]
 name = "httpcore"
