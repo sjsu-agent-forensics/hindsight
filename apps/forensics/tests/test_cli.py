@@ -88,6 +88,35 @@ def test_unreadable_traces_exit_non_zero(tmp_path, capsys):
     assert not (tmp_path / "missing").exists()
 
 
+def test_all_analyzes_every_session_below_a_directory(tmp_path, capsys):
+    root = Path(shutil.copytree(SESSIONS, tmp_path / "sessions"))
+
+    assert main(["analyze", str(root), "--all", "--no-analyzer"]) == 0
+
+    for name in RECORDED:
+        assert (root / name / REPORT_FILE).exists()
+    assert f"{len(RECORDED)} of {len(RECORDED)} sessions analyzed" in capsys.readouterr().out
+
+
+def test_all_reports_an_unreadable_session_and_still_analyzes_the_rest(tmp_path, capsys):
+    root = Path(shutil.copytree(SESSIONS, tmp_path / "sessions"))
+    broken = root / RECORDED[0] / ts.PROXY_TRACE_FILE
+    broken.write_text(broken.read_text(encoding="utf-8") + "{not json\n", encoding="utf-8")
+
+    assert main(["analyze", str(root), "--all", "--no-analyzer"]) == 1
+
+    assert not (root / RECORDED[0] / REPORT_FILE).exists()
+    assert all((root / name / REPORT_FILE).exists() for name in RECORDED[1:])
+    captured = capsys.readouterr()
+    assert "cannot read the traces" in captured.err
+    assert f"{len(RECORDED) - 1} of {len(RECORDED)} sessions analyzed" in captured.out
+
+
+def test_all_with_no_sessions_exits_non_zero(tmp_path, capsys):
+    assert main(["analyze", str(tmp_path), "--all", "--no-analyzer"]) == 1
+    assert "no sessions below" in capsys.readouterr().err
+
+
 def test_the_same_traces_give_a_byte_identical_report(tmp_path):
     session_dir = Path(shutil.copytree(SESSIONS / "email-exfil", tmp_path / "email-exfil"))
     first = write_report(analyze(session_dir, OFF), session_dir).read_bytes()

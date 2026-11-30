@@ -17,7 +17,7 @@ violation to its sources and grouping them into incidents, and writing `analysis
 ```bash
 uv sync --all-packages
 uv run --package forensics forensics analyze <session-dir> [--registry <dir>] [--dot <path>] \
-    [--config <forensics.toml>] [--no-analyzer]
+    [--config <forensics.toml>] [--no-analyzer] [--all]
 uv run --package forensics pytest apps/forensics/tests
 ```
 
@@ -26,8 +26,10 @@ exits 0 whenever the analysis ran, even with violations, anomalies or unresolved
 when the traces, the registry or the settings could not be read (a missing proxy trace, a line that
 is not JSON, an invalid registry entry or settings key). `--registry` defaults to this app's
 `registry/`; `--dot` also writes the dependency graph as Graphviz DOT; `--config` defaults to this
-app's `forensics.toml`; `--no-analyzer` skips the model and uses the exact edges alone. The
-launcher runs it after a session with `--analyze`.
+app's `forensics.toml`; `--no-analyzer` skips the model and uses the exact edges alone. `--all`
+treats the directory as a root and analyzes every session below it (each directory holding a
+`proxy.jsonl`) in one process; a session whose traces cannot be read is reported and skipped, and
+the exit code is then 1. The launcher runs it after a session with `--analyze`.
 
 By default the analyzer calls the local Ollama model once per tool call (gemma4 takes about 12
 seconds a call), so Ollama must be running. Replies are cached in `.forensics-cache/` at the repo
