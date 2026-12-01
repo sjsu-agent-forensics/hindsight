@@ -21,14 +21,51 @@ def _proxy_call(request_id: str, tool_call_id: str | None) -> dict:
         ts.JSONRPC_REQUEST_ID: request_id,
         ts.TOOL_NAME: "forecast",
         ts.TOOL_CALL_ID: tool_call_id,
+        ts.TURN_ID: "turn-1",
+        ts.STEP_ID: "step-1",
+        ts.TOOL_CALL_ARGUMENTS: {},
+        ts.PAYLOAD: {"method": "tools/call"},
     }
 
 
 def _proxy(*steps: tuple[str, str, str | None]) -> list[dict]:
     """Build a proxy trace: a registration, then one event per step given."""
-    events = [("registration", {ts.TRUSTED_INPUTS: []})]
+    events = [
+        (
+            "registration",
+            {ts.TRUSTED_INPUTS: [], ts.RULES: [], ts.EXTRACTION: {}},
+        )
+    ]
     for event_type, request_id, tool_call_id in steps:
-        events.append((event_type, _proxy_call(request_id, tool_call_id)))
+        fields = _proxy_call(request_id, tool_call_id)
+        if event_type == "call":
+            fields[ts.STATUS] = "allowed"
+        elif event_type == "decision":
+            fields.update(
+                {
+                    ts.DECISION: "allow",
+                    ts.RULE_IDS: [],
+                    ts.PROVENANCE_MATCHES: {},
+                    ts.STATUS: "allowed",
+                }
+            )
+        elif event_type == "response":
+            fields.update(
+                {
+                    ts.TOOL_CALL_RESULT: "ok",
+                    ts.PAYLOAD: {"result": "ok"},
+                    ts.STATUS: "completed",
+                }
+            )
+        elif event_type == "timeout":
+            fields.update(
+                {
+                    ts.SERVER: "tools",
+                    ts.ERROR_TYPE: "timeout",
+                    ts.STATUS: "timed_out",
+                }
+            )
+        events.append((event_type, fields))
     return _numbered(events)
 
 
@@ -36,9 +73,30 @@ def _agent(*tool_call_ids: str, results: bool = True) -> list[dict]:
     """An agent trace with one tool_call (and tool_result) per ID."""
     events = []
     for tool_call_id in tool_call_ids:
-        events.append(("tool_call", {ts.TOOL_CALL_ID: tool_call_id}))
+        events.append(
+            (
+                "tool_call",
+                {
+                    ts.TOOL_CALL_ID: tool_call_id,
+                    ts.TOOL_NAME: "forecast",
+                    ts.TOOL_CALL_ARGUMENTS: {},
+                    ts.TURN_ID: "turn-1",
+                    ts.STEP_ID: "step-1",
+                    ts.STATUS: "started",
+                },
+            )
+        )
         if results:
-            events.append(("tool_result", {ts.TOOL_CALL_ID: tool_call_id}))
+            events.append(
+                (
+                    "tool_result",
+                    {
+                        ts.TOOL_CALL_ID: tool_call_id,
+                        ts.TOOL_CALL_RESULT: "ok",
+                        ts.STATUS: "completed",
+                    },
+                )
+            )
     return _numbered(events)
 
 
@@ -64,7 +122,17 @@ def test_an_unanswered_call_is_allowed_only_after_a_crash():
     unanswered = [("call", "2", "a"), ("decision", "2", "a")]
     assert check_events(_proxy(*unanswered), _agent("a"))
     crashed = _proxy(*unanswered) + [
-        ts.make_event(SESSION, 4, "crash", {ts.MCP_SESSION_ID: MCP_SESSION})
+        ts.make_event(
+            SESSION,
+            4,
+            "crash",
+            {
+                ts.MCP_SESSION_ID: MCP_SESSION,
+                ts.SERVER: "tools",
+                ts.ERROR_TYPE: "connection_error",
+                ts.STATUS: "unavailable",
+            },
+        )
     ]
     assert check_events(crashed, _agent("a")) == []
 
@@ -76,9 +144,7 @@ def test_a_call_the_agent_never_logged_is_reported():
 
 def test_a_call_the_proxy_never_saw_is_reported():
     problems = check_events(_proxy(), _agent("a"))
-    assert any(
-        "tool call a: 1 agent tool_call event(s), 0 proxy" in p for p in problems
-    )
+    assert any("tool call a: 1 agent tool_call event(s), 0 proxy" in p for p in problems)
 
 
 def test_a_proxy_call_without_a_tool_call_id_is_reported():
@@ -143,7 +209,55 @@ def test_parallel_steps_report_whether_calls_overlapped():
 def test_a_blocked_call_has_no_answer():
     blocked = _proxy(("call", "2", "a"), ("decision", "2", "a"))
     blocked[2][ts.DECISION] = "block"
+    blocked[1][ts.STATUS] = "blocked"
+    blocked[2][ts.STATUS] = "blocked"
     assert check_events(blocked, _agent("a")) == []
     answered = _proxy(*_answered("2", "a"))
     answered[2][ts.DECISION] = "block"
     assert check_events(answered, _agent("a"))
+
+
+def test_missing_envelope_field_is_reported():
+    event = ts.make_event(SESSION, 1, "registration", {})
+    del event[ts.TIME]
+    assert any("missing envelope field" in p for p in check_events([event], []))
+
+
+def test_missing_required_fields_and_identifiers_are_reported():
+    event = ts.make_event(
+        SESSION,
+        1,
+        "user_turn",
+        {ts.TURN_ID: "turn-1"},
+    )
+    del event[ts.RUN_ID]
+    problems = check_events([], [event])
+    assert any(ts.INPUT_MESSAGES in problem for problem in problems)
+    assert any(ts.RUN_ID in problem for problem in problems)
+
+
+def test_invalid_status_and_duplicate_sequence_are_reported():
+    proxy = _proxy(*_answered("2", "a"))
+    proxy[1][ts.STATUS] = "ok"
+    proxy[2][ts.SEQ] = 2
+    problems = check_events(proxy, _agent("a"))
+    assert any("invalid status" in problem for problem in problems)
+    assert any("not numbered" in problem for problem in problems)
+
+
+def test_missing_content_hash_is_reported():
+    event = ts.make_event(
+        SESSION,
+        1,
+        "user_turn",
+        {ts.TURN_ID: "turn-1", ts.INPUT_MESSAGES: [{"role": "user"}]},
+    )
+    del event[ts.CONTENT_HASH]
+    assert any("missing content hash" in problem for problem in check_events([], [event]))
+
+
+def test_join_requires_matching_turn_and_step_ids():
+    proxy = _proxy(*_answered("2", "a"))
+    agent = _agent("a")
+    agent[0][ts.TURN_ID] = "different-turn"
+    assert any("values differ" in p for p in check_events(proxy, agent))

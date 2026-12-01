@@ -1,18 +1,19 @@
 """Trace event format shared by the interposer and the agent.
 
-Each session produces two JSON Lines files, one per producer, one event per line. An
-event is a flat JSON object. Field names follow the OpenTelemetry GenAI and MCP semantic
-conventions where one exists (``gen_ai.*``, ``mcp.*``, ``jsonrpc.*``, ``error.type``);
-hindsight's own fields are under ``hindsight.*``. The events are a forensic record, not
-OpenTelemetry spans: ``hindsight.seq`` gives each producer's total order, and proxy
-events keep the JSON-RPC message exactly as it crossed the proxy.
+Each session produces two JSON Lines files, one per producer, one event per line. An event is a flat
+JSON object. Field names follow the OpenTelemetry GenAI and MCP semantic conventions where one
+exists (``gen_ai.*``, ``mcp.*``, ``jsonrpc.*``, ``error.type``); hindsight's own fields are under
+``hindsight.*``. The events are a forensic record, not OpenTelemetry spans: ``hindsight.seq`` gives
+each producer's total order, and proxy events keep the JSON-RPC message exactly as it crossed the
+proxy.
 
-Joining the two traces: the agent writes its tool-call ID into each ``tools/call``
-request's ``params._meta`` under ``TOOL_CALL_ID_META_KEY``, and the proxy records it as
-``gen_ai.tool.call.id`` on every event for that call. Every agent ``tool_call`` event
-joins exactly one proxy ``call`` event on that field.
+Joining the two traces: the agent writes its tool-call ID into each ``tools/call`` request's
+``params._meta`` under ``TOOL_CALL_ID_META_KEY``, and the proxy records it as
+``gen_ai.tool.call.id`` on every event for that call. Every agent ``tool_call`` event joins exactly
+one proxy ``call`` event on that field.
 """
 
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +22,9 @@ from typing import Any, Literal
 # The params._meta key carrying the agent's tool-call ID. MCP reserves unprefixed keys,
 # so it is prefixed.
 TOOL_CALL_ID_META_KEY = "hindsight/tool_call_id"
+RUN_ID_META_KEY = "hindsight/run_id"
+TURN_ID_META_KEY = "hindsight/turn_id"
+STEP_ID_META_KEY = "hindsight/step_id"
 
 PROXY_TRACE_FILE = "proxy.jsonl"
 AGENT_TRACE_FILE = "agent.jsonl"
@@ -35,12 +39,24 @@ ProxyEventType = Literal[
     "crash",  # an upstream server that failed for the rest of the session
 ]
 AgentEventType = Literal["user_turn", "llm_step", "tool_call", "tool_result"]
+Status = Literal["started", "allowed", "blocked", "completed", "failed", "timed_out", "unavailable"]
+STATUS_VALUES = frozenset(
+    ("started", "allowed", "blocked", "completed", "failed", "timed_out", "unavailable")
+)
 
 # Envelope, on every event.
 SESSION_ID = "hindsight.session.id"
 SEQ = "hindsight.seq"  # per producer per session, from 1, no gaps
 EVENT_TYPE = "hindsight.event.type"
 TIME = "hindsight.time"  # ISO 8601, UTC
+RUN_ID = "hindsight.run.id"
+TURN_ID = "hindsight.turn.id"
+STEP_ID = "hindsight.step.id"
+STATUS = "hindsight.status"
+DURATION_MS = "hindsight.duration_ms"
+SOURCE_TYPE = "hindsight.source.type"
+CONTENT_HASH = "hindsight.content.hash"
+CONTENT_TRUST = "hindsight.content.trust"
 
 # OpenTelemetry GenAI and MCP semantic conventions.
 TOOL_NAME = "gen_ai.tool.name"
@@ -70,18 +86,43 @@ RULES = "hindsight.rules"
 EXTRACTION = "hindsight.provenance.config"
 CONTEXT_TOOL_CALL_IDS = "hindsight.context.tool_call_ids"  # results the model had seen
 
+_CONTENT_FIELDS = (
+    INPUT_MESSAGES,
+    OUTPUT_MESSAGES,
+    TOOL_CALL_ARGUMENTS,
+    TOOL_CALL_RESULT,
+    PAYLOAD,
+    TRUSTED_INPUTS,
+)
+
 
 def make_event(
     session_id: str, seq: int, event_type: str, fields: dict[str, Any]
 ) -> dict[str, Any]:
-    """Return an event: the envelope fields followed by ``fields``."""
-    return {
+    """Build an event with a common run ID and a hash for emitted content.
+
+    A registered session represents one execution, so its session ID is also its run ID. Hashes use
+    canonical JSON: sorted keys, compact separators, and UTF-8.
+    """
+    event = {
         SESSION_ID: session_id,
         SEQ: seq,
         EVENT_TYPE: event_type,
         TIME: datetime.now(timezone.utc).isoformat(),
+        RUN_ID: session_id,
+        SOURCE_TYPE: "system",
         **fields,
     }
+    content = {key: event[key] for key in _CONTENT_FIELDS if key in event}
+    if content and CONTENT_HASH not in event:
+        event[CONTENT_HASH] = content_hash(content)
+    return event
+
+
+def content_hash(value: Any) -> str:
+    """Hash canonical UTF-8 JSON with SHA-256."""
+    canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def dumps(event: dict[str, Any]) -> str:

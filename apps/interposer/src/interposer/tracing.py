@@ -1,17 +1,16 @@
 """The proxy trace: what crossed the gateway in each session, written in the background.
 
-Events are built on the request path but written by one background task, so disk I/O
-never delays a message. Ending a session waits for its events to be written, so its
-trace is complete before anyone is told the session is over. If the gateway process
-dies, the last few events may be lost.
+Events are built on the request path but written by one background task, so disk I/O never delays a
+message. Ending a session waits for its events to be written, so its trace is complete before anyone
+is told the session is over. If the gateway process dies, the last few events may be lost.
 
-Message content in the trace (descriptors, arguments, results) comes from the agent and
-the upstream servers and is untrusted; it is recorded exactly as forwarded, never acted
-on.
+Message content in the trace (descriptors, arguments, results) comes from the agent and the upstream
+servers and is untrusted; it is recorded exactly as forwarded, never acted on.
 """
 
 import logging
 import math
+import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -53,9 +52,9 @@ class TraceWriter:
     def __init__(self, trace_dir: Path) -> None:
         self._trace_dir = trace_dir
         # Unbounded, so emitting never blocks or fails on the request path.
-        self._send, self._receive = anyio.create_memory_object_stream[
-            _Line | _FlushMarker
-        ](math.inf)
+        self._send, self._receive = anyio.create_memory_object_stream[_Line | _FlushMarker](
+            math.inf
+        )
 
     def session_dir(self, session_id: str) -> Path:
         """Return the directory holding a session's trace files."""
@@ -114,7 +113,12 @@ class SessionTrace:
     def emit(self, event_type: ts.ProxyEventType, fields: dict[str, Any]) -> None:
         """Record one event, numbered after every event already recorded."""
         self._seq += 1
-        event = ts.make_event(self._session_id, self._seq, event_type, fields)
+        event = ts.make_event(
+            self._session_id,
+            self._seq,
+            event_type,
+            {ts.SOURCE_TYPE: "proxy", **fields},
+        )
         self._writer.write(self._session_id, ts.dumps(event))
 
 
@@ -139,11 +143,11 @@ class ChannelTracer:
         # Each in-flight request's method, so a timeout can say what timed out.
         self._methods: dict[RequestId, str] = {}
         # Each in-flight tools/call: its tool name and the agent's tool-call ID.
-        self._calls: dict[RequestId, tuple[str | None, str | None]] = {}
+        self._calls: dict[
+            RequestId, tuple[str | None, str | None, str | None, str | None, float]
+        ] = {}
 
-    def on_agent_message(
-        self, message: JSONRPCMessage, decision: CallDecision | None
-    ) -> None:
+    def on_agent_message(self, message: JSONRPCMessage, decision: CallDecision | None) -> None:
         """Record a ``tools/call`` request and its decision; remember every request.
 
         A blocked call is never answered by the server, so it is not remembered.
@@ -156,8 +160,19 @@ class ChannelTracer:
             return
         tool = (request.params or {}).get("name")
         tool_call_id = tool_call_id_of(request)
-        fields = self._call_fields(request.id, tool, tool_call_id)
-        self._trace.emit("call", {**fields, ts.PAYLOAD: _dump(message)})
+        context = _trace_context(request)
+        fields = self._call_fields(request.id, tool, tool_call_id, context)
+        started = time.perf_counter()
+        self._trace.emit(
+            "call",
+            {
+                **fields,
+                ts.TOOL_CALL_ARGUMENTS: (request.params or {}).get("arguments"),
+                ts.PAYLOAD: _dump(message),
+                ts.STATUS: "blocked" if decision.blocked else "allowed",
+                ts.CONTENT_TRUST: "untrusted",
+            },
+        )
         rule_ids = decision.decision.rule_ids
         self._trace.emit(
             "decision",
@@ -167,11 +182,18 @@ class ChannelTracer:
                 ts.RULE_ID: rule_ids[0] if rule_ids else None,
                 ts.RULE_IDS: list(rule_ids),
                 ts.PROVENANCE_MATCHES: matches_to_trace(decision.matches),
+                ts.STATUS: "blocked" if decision.blocked else "allowed",
             },
         )
         if not decision.blocked:
             self._methods[request.id] = request.method
-            self._calls[request.id] = (tool, tool_call_id)
+            self._calls[request.id] = (
+                tool,
+                tool_call_id,
+                context.get(ts.TURN_ID),
+                context.get(ts.STEP_ID),
+                started,
+            )
 
     def on_upstream_message(self, message: JSONRPCMessage) -> None:
         """Record the response to a remembered ``tools/list`` or ``tools/call``."""
@@ -181,36 +203,71 @@ class ChannelTracer:
         method = self._methods.pop(response.id, None)
         if method == "tools/list":
             fields = self._request_fields(response.id, method)
-            self._trace.emit("descriptors", {**fields, ts.PAYLOAD: _dump(message)})
+            self._trace.emit(
+                "descriptors",
+                {**fields, ts.PAYLOAD: _dump(message), ts.STATUS: "completed"},
+            )
         elif method == "tools/call":
-            tool, tool_call_id = self._calls.pop(response.id)
-            fields = self._call_fields(response.id, tool, tool_call_id)
+            tool, tool_call_id, turn_id, step_id, started = self._calls.pop(response.id)
+            fields = self._call_fields(
+                response.id,
+                tool,
+                tool_call_id,
+                {ts.TURN_ID: turn_id, ts.STEP_ID: step_id},
+            )
             error_type = _error_type(response)
             if error_type is not None:
                 fields[ts.ERROR_TYPE] = error_type
-            self._trace.emit("response", {**fields, ts.PAYLOAD: _dump(message)})
+            if isinstance(response, JSONRPCResponse):
+                fields[ts.TOOL_CALL_RESULT] = response.result
+            self._trace.emit(
+                "response",
+                {
+                    **fields,
+                    ts.PAYLOAD: _dump(message),
+                    ts.STATUS: "failed" if error_type is not None else "completed",
+                    ts.DURATION_MS: round((time.perf_counter() - started) * 1000),
+                    ts.CONTENT_TRUST: "untrusted",
+                },
+            )
 
     def on_timeout(self, request_id: RequestId) -> None:
         """Record that a request got no upstream answer in time.
 
-        The agent got a timeout error instead. A timeout is not a block: the call's
-        decision was ``allow`` and it was forwarded; the upstream just never answered.
+        The agent got a timeout error instead. A timeout is not a block: the call's decision was
+        ``allow`` and it was forwarded; the upstream just never answered.
         """
         method = self._methods.pop(request_id, None)
         if method == "tools/call":
-            tool, tool_call_id = self._calls.pop(request_id)
-            fields = self._call_fields(request_id, tool, tool_call_id)
+            tool, tool_call_id, turn_id, step_id, started = self._calls.pop(request_id)
+            fields = self._call_fields(
+                request_id,
+                tool,
+                tool_call_id,
+                {ts.TURN_ID: turn_id, ts.STEP_ID: step_id},
+            )
+            fields[ts.DURATION_MS] = round((time.perf_counter() - started) * 1000)
         else:
             fields = self._request_fields(request_id, method)
-        self._trace.emit("timeout", {**fields, ts.ERROR_TYPE: "timeout"})
+        self._trace.emit(
+            "timeout",
+            {**fields, ts.ERROR_TYPE: "timeout", ts.STATUS: "timed_out"},
+        )
 
     def on_upstream_lost(self, error_type: str) -> None:
         """Record that the upstream failed or closed; its calls fail from now on.
 
-        ``error_type`` is the failure's exception type, or ``closed`` when the upstream
-        simply went away (a stdio child exiting, for example).
+        ``error_type`` is the failure's exception type, or ``closed`` when the upstream simply went
+        away (a stdio child exiting, for example).
         """
-        self._trace.emit("crash", {**self._session_fields(), ts.ERROR_TYPE: error_type})
+        self._trace.emit(
+            "crash",
+            {
+                **self._session_fields(),
+                ts.ERROR_TYPE: error_type,
+                ts.STATUS: "unavailable",
+            },
+        )
 
     def _session_fields(self) -> dict[str, Any]:
         return {
@@ -219,9 +276,7 @@ class ChannelTracer:
             ts.UPSTREAM_SESSION_ID: self.upstream_session_id,
         }
 
-    def _request_fields(
-        self, request_id: RequestId, method: str | None
-    ) -> dict[str, Any]:
+    def _request_fields(self, request_id: RequestId, method: str | None) -> dict[str, Any]:
         return {
             **self._session_fields(),
             ts.MCP_METHOD: method,
@@ -229,12 +284,21 @@ class ChannelTracer:
         }
 
     def _call_fields(
-        self, request_id: RequestId, tool: str | None, tool_call_id: str | None
+        self,
+        request_id: RequestId,
+        tool: str | None,
+        tool_call_id: str | None,
+        context: dict[str, str | None],
     ) -> dict[str, Any]:
         return {
             **self._request_fields(request_id, "tools/call"),
             ts.TOOL_NAME: tool,
             ts.TOOL_CALL_ID: tool_call_id,
+            **{
+                key: value
+                for key, value in context.items()
+                if key in (ts.RUN_ID, ts.TURN_ID, ts.STEP_ID) and value is not None
+            },
         }
 
 
@@ -246,11 +310,28 @@ def _dump(message: JSONRPCMessage) -> dict[str, Any]:
 def _error_type(response: JSONRPCResponse | JSONRPCError) -> str | None:
     """Classify a failed call as the OpenTelemetry MCP convention does, else None.
 
-    A JSON-RPC error is its error code; a successful response whose result has
-    ``isError`` set is ``tool_error``.
+    A JSON-RPC error is its error code; a successful response whose result has ``isError`` set is
+    ``tool_error``.
     """
     if isinstance(response, JSONRPCError):
         return str(response.error.code)
     if response.result.get("isError") is True:
         return "tool_error"
     return None
+
+
+def _trace_context(request: JSONRPCRequest) -> dict[str, str | None]:
+    """Read agent correlation IDs from its MCP request metadata."""
+    meta = (request.params or {}).get("_meta")
+    if not isinstance(meta, dict):
+        return {}
+    return {
+        ts.RUN_ID: _metadata_string(meta, ts.RUN_ID_META_KEY),
+        ts.TURN_ID: _metadata_string(meta, ts.TURN_ID_META_KEY),
+        ts.STEP_ID: _metadata_string(meta, ts.STEP_ID_META_KEY),
+    }
+
+
+def _metadata_string(meta: dict[str, Any], key: str) -> str | None:
+    value = meta.get(key)
+    return value if isinstance(value, str) and value else None
