@@ -1,0 +1,56 @@
+Meeting Type: Team
+
+Date: 2026-10-27
+
+Start–End Time: 9 PM - 11 PM
+
+Location/Mode: Discord
+
+Attendees:
+- Andrew
+- Conlyn 
+- Faye 
+- Rosnita
+
+1) Accomplished Since Last Meeting
+- workbook progress
+    - Conlyn: finish swimlane diagram -> split up, activity diagram, high level info. covered 
+    - Faye: create test cases and testing criterias 
+    - Andrew: deployment plans (cloud system for agent, forensic, mcp proxy)
+    - Rosnita: swimlane diagram
+
+2) Accomplished During This Meeting
+- Conlyn:
+    - commit github progress (proxy baseline, main function)
+    - file based rules
+    - artifact of functions
+- Faye: 
+    - context suite, vs. multi-tool poisoning 
+    - tool chaining, tool poisoning, benign/malicious tasks 
+    - public mcp -> build + deploy -> compromises 
+    - process errror vs. network error 
+    - long-term test (adaptability)
+    - suggest small langauge model for prompt of vulnerability 
+        - trade offs with performace 
+        - inference engine 
+    - development rules: 
+        - large json file -> parse for rules
+        - deterministic process to check all rules 
+        - sort in memory 
+- Andrew:
+    - domain: workspaces 
+    - reads from database / not acutal drives 
+- Rosnita: 
+    - push branch fo public mcp (current local mcp as connection)
+    - adding workspace -> connect to real server
+
+3) Issues / Blockers
+- n/a
+
+4) Action Items
+- workbook - activity diagram, QA, deployment plan 
+- progress in project 
+
+5) Plans / Goals for Next Meeting
+- Design spec / Log Book 
+- Questions for advisors in next meeting 
