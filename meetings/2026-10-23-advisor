@@ -1,0 +1,50 @@
+Meeting Type: Advisor
+
+Date: 2026-10-23
+
+Start–End Time: 10 AM - 10:30 AM
+
+Location/Mode: Zoom
+
+Attendees:
+- Andrew
+- Conlyn 
+- Faye 
+- Professor Ramamoorthy
+
+1) Accomplished Since Last Meeting
+- Finish workbook 1
+- Appraoch to testing (workbook 2): benchmarks compared to shield mcp (agent dojo)
+- includes each component testing, security testing (feature testing)
+
+2) Accomplished During This Meeting
+- Conlyn: mcp proxy interposer 
+    - forensic analysis + guardrails 
+    - communication layer 
+- Andrew: internal tools 
+    - weather mcp -> workspace doamain/enterprise
+    - record tracking (w/ synthetic data)
+- Domain issue -> better to pick path for architecture + use cases -> who controls over agent 
+    - may scope down to a use case (pick one and iterate on it)
+- Faye: security, comparion w/ research github schema 
+    - examine cisco modeling tools 
+    - conlyn reques a general subset of traces to ensure correctness
+- Rosnite: public mcp 
+    - investigation 
+    - struggle with needing domain to move forward 
+
+3) Issues / Blockers
+- prototyping, design 
+- Prof. Ramamoorthy brining in industry advisor for assistance 
+    - requires from team: full architecture + design 
+- overlapping consumer + enterprise
+    - google workspace user/ google enterprise user 
+    - chatgpt workspace
+
+4) Action Items
+- Finish architecture + design
+- create short presentation of project
+
+5) Plans / Goals for Next Meeting
+- Finish action items 
+- Create questions to ask industry advisor 
