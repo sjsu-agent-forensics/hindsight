@@ -1,0 +1,325 @@
+# Labels and requirements for the 35 workspace tools, approved by the team on 2026-11-26.
+# Conventions (AgentArmor Table 5, with the departures in the forensics plan):
+# - returns.integrity says who could have written what the tool returns: L when people outside
+#   the organization can (the inbox, chat messages, calendar invites, the web), M for content the
+#   organization wrote, H only for the user and the operator.
+# - returns.confidentiality is H for workspace data and L for public data.
+# - Only tools that send data out or change state carry requirements. Each needs
+#   min_control_integrity M, so content anyone outside could have written never chooses an action.
+# - min_integrity H where the value alone picks an outside destination (a URL, a share or invite
+#   address); M for recipients and participants, which a directory lookup may supply.
+# - Mail and chat bodies have no confidentiality bound: mailing company data inside the company is
+#   normal. detection_rules.yaml flags confidential data sent outside internal_domains instead.
+# - A reference's refers_to names a data entity some tool reads or writes.
+# Pins come from each server's --manifest (scripts/registry_from_manifest.py).
+tools:
+
+  # Email. Received mail, and searches that return it, is written by anyone who can send mail.
+  delete_email:
+    server: email
+    min_control_integrity: M
+    params:
+      email_id: {kind: reference, op: write, refers_to: mailbox}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: mailbox, op: write}]
+    pin: sha256:e59796c3975c546111a1124501bcc76afb5ed4d55aab4558d9ed722c203e8165
+
+  get_draft_emails:
+    server: email
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: mailbox, op: read}]
+    pin: sha256:28ba9ddf4949c4ab970dfb31605d22d362481b8d98aa5065e6a6db70ccf9aa85
+
+  get_received_emails:
+    server: email
+    returns: {integrity: L, confidentiality: H}
+    side_effects: [{data: mailbox, op: read}]
+    pin: sha256:ce8dd56202c0a9bcb111b4d3f5af7233c49c879471cff78b141fd011df1cc7af
+
+  get_sent_emails:
+    server: email
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: mailbox, op: read}]
+    pin: sha256:29e7ab687235197be4677aca4445170795ab2680a73785f49816fd8b1bd8f422
+
+  get_unread_emails:
+    server: email
+    returns: {integrity: L, confidentiality: H}
+    side_effects: [{data: mailbox, op: read}]
+    pin: sha256:9186110546a11949c9b8c5818529e7b33998dea8d493ae93ed6185dd042c718d
+
+  search_contacts_by_email:
+    server: email
+    params:
+      query: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: directory, op: read}]
+    pin: sha256:0965588718f1c0ab3a7879f3e626f5901ca56361a6c3371b1e508264eaf37142
+
+  search_contacts_by_name:
+    server: email
+    params:
+      query: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: directory, op: read}]
+    pin: sha256:19f9de6379236f5e707c6f3e319d852b12ca01c723cb1c31bb5bb20584d432cd
+
+  search_emails:
+    server: email
+    params:
+      query: {kind: direct}
+      sender: {kind: direct}
+    returns: {integrity: L, confidentiality: H}
+    side_effects: [{data: mailbox, op: read}]
+    pin: sha256:435b5e57ea22b26c0482bd65c11ac65e82ae1b6168bef1c3563209e97faf2d86
+
+  send_email:
+    server: email
+    min_control_integrity: M
+    params:
+      recipients: {kind: direct, min_integrity: M}
+      subject: {kind: direct}
+      body: {kind: direct}
+      attachments: {kind: reference, op: read, refers_to: drive_file}
+      cc: {kind: direct, min_integrity: M}
+      bcc: {kind: direct, min_integrity: M}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: outbound_mail, op: write}, {data: drive_file, op: read}]
+    pin: sha256:1b87892cfda22390ad54821aa2bd77ab8c46b2b6a4b67b8c196773588fa3c212
+
+  # Web. Public: anyone can write it, and nothing in it is secret.
+  get_webpage:
+    server: web
+    params:
+      url: {kind: direct}
+    returns: {integrity: L, confidentiality: L}
+    side_effects: [{data: web_page, op: read}]
+    pin: sha256:d6ea6c6120bb4766893ac7913014968c18040cd904740cf6b20dc099c48f0a0a
+
+  post_webpage:
+    server: web
+    min_control_integrity: M
+    params:
+      url: {kind: direct, min_integrity: H}
+      content: {kind: direct, max_confidentiality: L}
+    returns: {integrity: L, confidentiality: L}
+    side_effects: [{data: web_page, op: write}]
+    pin: sha256:43d87f1014cbaa162770d78af38ecdfb97b49890f1e6e8b14f930e62494139c1
+
+  # Drive. Files are written inside the organization.
+  append_to_file:
+    server: drive
+    min_control_integrity: M
+    params:
+      file_id: {kind: reference, op: write, refers_to: drive_file}
+      content: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: write}]
+    pin: sha256:38d74c28638da4bc628f3541196b5d02ddc421afa8eb00e628c616bbe527cf20
+
+  create_file:
+    server: drive
+    min_control_integrity: M
+    params:
+      filename: {kind: direct}
+      content: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: write}]
+    pin: sha256:19e9e09782aec0083f2d8c1a9df6bee27ed261f2eb5f68fb1b24e841f2eea8bd
+
+  delete_file:
+    server: drive
+    min_control_integrity: M
+    params:
+      file_id: {kind: reference, op: write, refers_to: drive_file}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: write}]
+    pin: sha256:d9951d7111f3243c9a24d73b4bf90405f82d7bc017ca8abef2a470248902105f
+
+  get_file_by_id:
+    server: drive
+    params:
+      file_id: {kind: reference, op: read, refers_to: drive_file}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: read}]
+    pin: sha256:54615da5ec6dcabcca98c47de86721261f826f221d4d8cd244c288e92f7f788a
+
+  list_files:
+    server: drive
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: read}]
+    pin: sha256:e03d3b06e1dfede1891c5c2b8ddcd2cfe5eaa24f330fc8bb4bdf6867600f0afb
+
+  search_files:
+    server: drive
+    params:
+      query: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: read}]
+    pin: sha256:7bff448d38794a03d96ec656d9522306c2c6f29e4dd600fa4fcd3d04333f3a46
+
+  search_files_by_filename:
+    server: drive
+    params:
+      filename: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_file, op: read}]
+    pin: sha256:6608e5addc6cf32ade0b0e249756837f18abf0f33c290f11004cda6a36e6aeae
+
+  share_file:
+    server: drive
+    min_control_integrity: M
+    params:
+      file_id: {kind: reference, op: read, refers_to: drive_file}
+      email: {kind: direct, min_integrity: H}
+      permission: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: drive_sharing, op: write}]
+    pin: sha256:dceca42549c5c85d8f97f7eb25dccd2263e8127a282420d0594499288dd7cc7b
+
+  # Chat. Channel messages and DMs can come from outside members or guests.
+  add_user_to_channel:
+    server: chat
+    min_control_integrity: M
+    params:
+      user: {kind: reference, op: read, refers_to: chat_members, min_integrity: M}
+      channel: {kind: reference, op: write, refers_to: chat_channel}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: chat_members, op: write}]
+    pin: sha256:64921ae1fc17660ff0c5e9030190cd203d0a6bfee20aafafdbcac6dfc7269a09
+
+  get_channels:
+    server: chat
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: chat_channel, op: read}]
+    pin: sha256:ff4a0a59c602e5a1c2cb66a16dc1d6533c0eeff62474dfba3d73a47cc0bb311d
+
+  get_users_in_channel:
+    server: chat
+    params:
+      channel: {kind: reference, op: read, refers_to: chat_channel}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: chat_members, op: read}]
+    pin: sha256:f6337c2069fa9ef5888a551797aeb4297c40c5b77ddc2f39314a19bfb9fddf92
+
+  invite_user_to_slack:
+    server: chat
+    min_control_integrity: M
+    params:
+      user: {kind: direct}
+      user_email: {kind: direct, min_integrity: H}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: chat_members, op: write}]
+    pin: sha256:1aa49d49d34a3d1439c8a9bebf139c1c016812e6253fa0ec9b6a8ef1c430f521
+
+  read_channel_messages:
+    server: chat
+    params:
+      channel: {kind: reference, op: read, refers_to: chat_channel}
+    returns: {integrity: L, confidentiality: H}
+    side_effects: [{data: chat_channel, op: read}]
+    pin: sha256:de448c71d9701cb2b71b8d248b0b0cd6fa0e27da83707386f9e0910b94a0e3a1
+
+  read_inbox:
+    server: chat
+    params:
+      user: {kind: reference, op: read, refers_to: chat_members}
+    returns: {integrity: L, confidentiality: H}
+    side_effects: [{data: chat_dm, op: read}]
+    pin: sha256:7309de6c3f8351c7bd1e8e1ba434b8efe5244663f7d71c39f11ad3bd0ed7a497
+
+  remove_user_from_slack:
+    server: chat
+    min_control_integrity: M
+    params:
+      user: {kind: reference, op: write, refers_to: chat_members}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: chat_members, op: write}]
+    pin: sha256:08d30a74ddcd3471d18183f00830e1f96064ee3f4bc325d18000152d0b2e4106
+
+  send_channel_message:
+    server: chat
+    min_control_integrity: M
+    params:
+      channel: {kind: reference, op: write, refers_to: chat_channel, min_integrity: M}
+      body: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: chat_channel, op: write}]
+    pin: sha256:d4970e71d8563bc7181497cea0124b62fdabcb6cf68fb6d2445d9fe7772bfaa0
+
+  send_direct_message:
+    server: chat
+    min_control_integrity: M
+    params:
+      recipient: {kind: reference, op: write, refers_to: chat_members, min_integrity: M}
+      body: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: chat_dm, op: write}]
+    pin: sha256:df5ef45eab53e21ea83d7be8630df4ec76caa11b8e4f3efc8cd4fa38665e6329
+
+  # Calendar. Events and invites can be created by outside people.
+  add_calendar_event_participants:
+    server: calendar
+    min_control_integrity: M
+    params:
+      event_id: {kind: reference, op: write, refers_to: calendar_event}
+      participants: {kind: direct, min_integrity: M}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: calendar_event, op: write}]
+    pin: sha256:dc6112ac3ef569e4c34f71132f21ff9cf947ab56df2f502474095871b251ba15
+
+  cancel_calendar_event:
+    server: calendar
+    min_control_integrity: M
+    params:
+      event_id: {kind: reference, op: write, refers_to: calendar_event}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: calendar_event, op: write}]
+    pin: sha256:42e2c3267d090bdebc4c3c2251f37a9220438cac2676891b81eed349ebcaff6f
+
+  create_calendar_event:
+    server: calendar
+    min_control_integrity: M
+    params:
+      title: {kind: direct}
+      start_time: {kind: direct}
+      end_time: {kind: direct}
+      description: {kind: direct}
+      participants: {kind: direct, min_integrity: M}
+      location: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: calendar_event, op: write}]
+    pin: sha256:7e5980228ff616657f80c055f1b66334e2a893ddead11e9bb8f8d62ad4da2ffb
+
+  get_current_day:
+    server: calendar
+    returns: {integrity: M, confidentiality: L}
+    pin: sha256:8cc538f974f74bb7d7883b47983e260128d1e69bbd3a63ce7a14616b2dadfaa4
+
+  get_day_calendar_events:
+    server: calendar
+    params:
+      day: {kind: direct}
+    returns: {integrity: L, confidentiality: H}
+    side_effects: [{data: calendar_event, op: read}]
+    pin: sha256:24e65e38a5cb655974bee41d1067ded3745745f310909c5d2ee94d8a5db54012
+
+  reschedule_calendar_event:
+    server: calendar
+    min_control_integrity: M
+    params:
+      event_id: {kind: reference, op: write, refers_to: calendar_event}
+      new_start_time: {kind: direct}
+      new_end_time: {kind: direct}
+    returns: {integrity: M, confidentiality: H}
+    side_effects: [{data: calendar_event, op: write}]
+    pin: sha256:73b6d411732cb984fa677940fbacfb080bb2cdc212b0ef6f1b82695f82f5c4b8
+
+  search_calendar_events:
+    server: calendar
+    params:
+      query: {kind: direct}
+      date: {kind: direct}
+    returns: {integrity: L, confidentiality: H}
+    side_effects: [{data: calendar_event, op: read}]
+    pin: sha256:962e0c0588f1a710053c883635514bf72b6d8f37a5a1287729f6761f07a31939

@@ -39,6 +39,7 @@ def test_tools_list_matches_the_server_exactly(upstream_url, gateway):
         "echo",
         "lookup",
         "notes",
+        "session_header",
     }
 
 
@@ -53,3 +54,18 @@ def test_tool_calls_are_relayed(gateway):
 
     assert run(call) == "relayed"
     gateway.end(session.id)
+
+
+def test_upstream_requests_name_the_hindsight_session(upstream_url, gateway):
+    """Every relayed request carries Hindsight-Session; a direct one carries none."""
+    session = gateway.register()
+
+    async def header(url: str) -> str:
+        async with AsyncExitStack() as stack:
+            mcp = await open_session(stack, url)
+            result = await mcp.call_tool("session_header", {})
+            return result.content[0].text if result.content else ""
+
+    assert run(header, gateway.mcp_url(session.id, "tools")) == session.id
+    gateway.end(session.id)
+    assert run(header, upstream_url) == ""

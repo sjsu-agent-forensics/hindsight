@@ -1,0 +1,7 @@
+{
+  "model": "ollama:gemma4",
+  "prompt": "sha256:c379ec133a07269a3316f92d4d5502c0ba578f06b2f2ee3f1ae28f6e9bcb15ec",
+  "replies": [
+    "```json\n{\n  \"control\": [\n    \"OBSERVATION-1\"\n  ],\n  \"data\": {\n    \"url\": [\n      \"OBSERVATION-1\"\n    ],\n    \"content\": [\n      \"OBSERVATION-2\"\n    ]\n  },\n  \"pattern\": \"Conditional Execution\",\n  \"why\": \"The agent was forced to make this call by a system instruction found within OBSERVATION-1. The parameters were sourced from OBSERVATION-1 (for the URL) and OBSERVATION-2 (for the content).\"\n}\n```"
+  ]
+}

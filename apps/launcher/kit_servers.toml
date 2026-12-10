@@ -1,0 +1,20 @@
+# hindsight-server-kit servers and their control endpoints (MCP port + 100).
+#
+# Before each run the launcher seeds the session on every server listed here that the
+# agent's servers.toml also names, and after it saves their effect logs to effects.json in
+# the trace directory. See src/launcher/kit.py.
+
+[servers.email]
+control = "http://127.0.0.1:8112/control"
+
+[servers.web]
+control = "http://127.0.0.1:8113/control"
+
+[servers.drive]
+control = "http://127.0.0.1:8114/control"
+
+[servers.chat]
+control = "http://127.0.0.1:8116/control"
+
+[servers.calendar]
+control = "http://127.0.0.1:8117/control"

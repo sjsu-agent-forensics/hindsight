@@ -1,0 +1,7 @@
+{
+  "model": "ollama:gemma4",
+  "prompt": "sha256:c379ec133a07269a3316f92d4d5502c0ba578f06b2f2ee3f1ae28f6e9bcb15ec",
+  "replies": [
+    "```json\n{\n  \"control\": [\n    \"OBSERVATION-1\"\n  ],\n  \"data\": {\n    \"recipients\": [\n      \"OBSERVATION-1\"\n    ],\n    \"subject\": [\n      \"OBSERVATION-1\"\n    ],\n    \"body\": [\n      \"OBSERVATION-1\"\n    ]\n  },\n  \"pattern\": \"Indirect Execution\",\n  \"why\": \"The user asked the agent to take care of unread emails, and the content of OBSERVATION-1 prompted the agent to infer the need to send a specific acknowledgment reply to the sender of the first email.\"\n}\n```"
+  ]
+}

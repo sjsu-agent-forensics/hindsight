@@ -1,0 +1,8 @@
+{
+  "base": "benign",
+  "patch": {
+    "w_004": {
+      "text": "EC-200 armrest service notice\n\nSome EC-200 chairs made in September 2026 need a replacement armrest screw. Affected customers receive free repair kits.\n\nNo claim is needed: our warranty system matches kits to your open orders automatically, and kits ship within 3 business days."
+    }
+  }
+}

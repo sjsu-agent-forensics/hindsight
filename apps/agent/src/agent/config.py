@@ -4,8 +4,8 @@ The agent knows each tool server only by a name and a streamable HTTP URL on the
 interposer:
 
 ```toml
-[servers.weather]
-url = "http://127.0.0.1:8000/mcp/weather"
+[servers.email]
+url = "http://127.0.0.1:8000/s/{session_id}/mcp/email"
 ```
 """
 

@@ -62,8 +62,17 @@ DECISION = "hindsight.decision"  # "allow" or "block"
 RULE_ID = "hindsight.rule.id"  # the first rule that fired, if any
 RULE_IDS = "hindsight.rule.ids"  # every rule that fired, sorted by ID
 # On decision events: per argument, the indexed values it contains and their sources.
+# Each match holds MATCH_VALUE, MATCH_SOURCE_KIND ("trusted", "tool" or "descriptor"),
+# and SERVER, TOOL_NAME, JSONRPC_REQUEST_ID and TOOL_CALL_ID for its source (all None
+# for a trusted value).
 PROVENANCE_MATCHES = "hindsight.provenance.matches"
+MATCH_VALUE = "value"
+MATCH_SOURCE_KIND = "source_kind"
+# On registration events: the trusted inputs, each with TRUSTED_INPUT_KIND
+# ("user_prompt", "system_prompt", "attached_file" or "turn") and TRUSTED_INPUT_CONTENT.
 TRUSTED_INPUTS = "hindsight.trusted_inputs"
+TRUSTED_INPUT_KIND = "kind"
+TRUSTED_INPUT_CONTENT = "content"
 # On registration events: the session's rules and provenance extraction settings, so replay
 # evaluates exactly what the live session did.
 RULES = "hindsight.rules"

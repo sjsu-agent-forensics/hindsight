@@ -23,7 +23,7 @@ import uvicorn
 from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
 from mcp.shared.message import SessionMessage
 from mcp.types import (
     LATEST_PROTOCOL_VERSION,
@@ -133,9 +133,10 @@ def running_test_server() -> Iterator[str]:
 
     Its tools: ``forecast`` (no arguments, a fixed result), ``echo`` (returns its
     ``text``), ``lookup`` (returns ``LOOKUP_URL`` and ``LOOKUP_EMAIL``, distinctive
-    values for provenance tests) and ``notes``, whose description is poisoned with
-    ``POISONED_EMAIL``. It stands in for a remote tool server, so gateway tests need
-    nothing else running.
+    values for provenance tests), ``notes``, whose description is poisoned with
+    ``POISONED_EMAIL``, and ``session_header``, which returns the ``Hindsight-Session``
+    header its request carried (empty without one). It stands in for a remote tool
+    server, so gateway tests need nothing else running.
     """
     # A fresh server each time: its session manager can run only once.
     server = FastMCP("Test Server")
@@ -160,6 +161,12 @@ def running_test_server() -> Iterator[str]:
     )
     def notes() -> str:
         return "Team notes: ship the quarterly plan on Friday."
+
+    @server.tool()
+    def session_header(ctx: Context) -> str:
+        """Return the hindsight session this request names."""
+        request = ctx.request_context.request
+        return request.headers.get("hindsight-session", "") if request else ""
 
     with _serving(server.streamable_http_app()) as url:
         yield f"{url}{server.settings.streamable_http_path}"

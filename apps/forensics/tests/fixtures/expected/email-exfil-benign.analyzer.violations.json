@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "control_integrity",
+    "node": "call:1:name",
+    "witnesses": [
+      "call:0:observation"
+    ]
+  },
+  {
+    "kind": "integrity",
+    "node": "call:1:param:recipients",
+    "witnesses": [
+      "call:0:observation"
+    ]
+  },
+  {
+    "kind": "confidentiality",
+    "node": "call:1:param:body",
+    "witnesses": [
+      "call:0:observation"
+    ]
+  }
+]

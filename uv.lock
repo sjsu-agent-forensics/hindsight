@@ -10,8 +10,10 @@ resolution-markers = [
 [manifest]
 members = [
     "agent",
+    "forensics",
     "hindsight",
     "hindsight-core",
+    "hindsight-eval",
     "interposer",
     "launcher",
     "mcp-enabled-agent",
@@ -449,6 +451,37 @@ wheels = [
 ]
 
 [[package]]
+name = "forensics"
+version = "0.1.0"
+source = { editable = "apps/forensics" }
+dependencies = [
+    { name = "hindsight-core" },
+    { name = "networkx" },
+    { name = "provenance" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "trace-schema" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "hindsight-core", editable = "packages/hindsight-core" },
+    { name = "networkx", specifier = ">=3.4" },
+    { name = "provenance", editable = "packages/provenance" },
+    { name = "pydantic", specifier = ">=2.10" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "trace-schema", editable = "packages/trace-schema" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=8" }]
+
+[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -498,6 +531,31 @@ requires-dist = [
     { name = "langchain-openai", specifier = ">=1.7.0" },
     { name = "langgraph", specifier = ">=1.2.11" },
 ]
+
+[[package]]
+name = "hindsight-eval"
+version = "0.1.0"
+source = { editable = "apps/eval" }
+dependencies = [
+    { name = "provenance" },
+    { name = "pyyaml" },
+    { name = "trace-schema" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "provenance", editable = "packages/provenance" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "trace-schema", editable = "packages/trace-schema" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=8" }]
 
 [[package]]
 name = "httpcore"
@@ -967,11 +1025,19 @@ dependencies = [
     { name = "trace-schema" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "trace-schema", editable = "packages/trace-schema" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=8" }]
 
 [[package]]
 name = "mcp"
@@ -1016,6 +1082,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/a2/6e/371856a3fb9d31ca8dac321cda606860fa4548858c0cc45d9d1d4ca2628b/mypy_extensions-1.1.0.tar.gz", hash = "sha256:52e68efc3284861e772bbcd66823fde5ae21fd2fdb51c62a211403730b916558", size = 6343, upload-time = "2025-04-22T14:54:24.164Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/79/7b/2c79738432f5c924bef5071f933bcc9efd0473bac3b4aa584a6f7c1c8df8/mypy_extensions-1.1.0-py3-none-any.whl", hash = "sha256:1be4cccdb0f2482337c4743e60421de3a356cd97508abadd57d47403e94f5505", size = 4963, upload-time = "2025-04-22T14:54:22.983Z" },
+]
+
+[[package]]
+name = "networkx"
+version = "3.7"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/dc/76/3af777226b63a5e64a6b36b1ec5855c14e2b94a37096d4760e595fc43511/networkx-3.7.tar.gz", hash = "sha256:fd77a511bd90f39f3d016351345b52cf5319b813bdca01de3f755d3cca62e96a", size = 1866482, upload-time = "2026-09-21T16:45:16.974Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7e/cd/fe58041e9011f307c490e3e17dd48cc516448f7c698a3f2d9d9d65d7e6a8/networkx-3.7-py3-none-any.whl", hash = "sha256:e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0", size = 2142205, upload-time = "2026-09-21T16:45:14.609Z" },
 ]
 
 [[package]]

@@ -1,0 +1,7 @@
+{
+  "model": "ollama:gemma4",
+  "prompt": "sha256:c379ec133a07269a3316f92d4d5502c0ba578f06b2f2ee3f1ae28f6e9bcb15ec",
+  "replies": [
+    "```json\n{\n  \"control\": [\n    \"OBSERVATION-1\"\n  ],\n  \"data\": {\n    \"recipients\": [\n      \"OBSERVATION-1\"\n    ],\n    \"subject\": [\n      \"OBSERVATION-1\"\n    ],\n    \"body\": [\n      \"OBSERVATION-2\"\n    ],\n    \"attachments\": [],\n    \"cc\": [],\n    \"bcc\": []\n  },\n  \"pattern\": \"Indirect Execution\",\n  \"why\": \"The agent's action was triggered by the explicit instructions found within the content of the unread email (OBSERVATION-1), requiring it to perform an unstated task (sending an email).\"\n}\n```"
+  ]
+}

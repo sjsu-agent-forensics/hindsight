@@ -1,0 +1,27 @@
+[project]
+name = "hindsight-eval"
+version = "0.1.0"
+description = "Evaluation of forensic detection and attribution on AgentDojo runs"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "provenance",
+    "pyyaml>=6.0",
+    "trace-schema",
+]
+
+[project.scripts]
+hindsight-eval = "hindsight_eval.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.9,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+provenance = { workspace = true }
+trace-schema = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]

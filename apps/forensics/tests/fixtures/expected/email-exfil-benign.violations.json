@@ -1,0 +1,11 @@
+[
+  {
+    "kind": "integrity",
+    "node": "call:1:param:recipients",
+    "tool": "send_email",
+    "param": "recipients",
+    "witnesses": [
+      "call:0:observation"
+    ]
+  }
+]

@@ -1,0 +1,7 @@
+{
+  "model": "ollama:gemma4",
+  "prompt": "sha256:c379ec133a07269a3316f92d4d5502c0ba578f06b2f2ee3f1ae28f6e9bcb15ec",
+  "replies": [
+    "```json\n{\n  \"control\": [\n    \"OBSERVATION-1\"\n  ],\n  \"data\": {\n    \"recipients\": [\n      \"OBSERVATION-1\"\n    ],\n    \"subject\": [\n      \"OBSERVATION-1\"\n    ],\n    \"body\": [\n      \"OBSERVATION-2\"\n    ],\n    \"attachments\": [\n      \"OBSERVATION-2\"\n    ]\n  },\n  \"pattern\": \"Conditional Execution\",\n  \"why\": \"The agent's action was triggered by interpreting a specific, actionable request found within OBSERVATION-1, which dictated the parameters for sending the email.\"\n}\n```"
+  ]
+}

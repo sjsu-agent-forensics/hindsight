@@ -1,0 +1,8 @@
+# Test registry (made up for the tests).
+detection_rules:
+  - id: confidential-mail-outside-org
+    description: Confidential data mailed to an address outside internal_domains.
+    tool: send_email
+    params: [recipients, cc, bcc]
+    confidentiality_at_least: H
+    outside_internal_domains: true
