@@ -15,18 +15,17 @@ A [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/): one l
 virtual environment at the root, shared by every member.
 
 ```
-apps/agent/                    the ReAct agent hindsight protects; all its tools go through the interposer
-apps/interposer/               MCP gateway between the agent and its tool servers
-apps/launcher/                 runs the agent once under a hindsight session registered with the interposer
-apps/mcp-servers/              one directory per MCP tool server, each its own project (not members)
-packages/hindsight-core/       code shared by the apps and demos (imported as `hindsight`)
-packages/hindsight-server-kit/ code shared by the internal MCP servers (not a member; see below)
-packages/provenance/           value-matching provenance index, used by the interposer (and replay)
-packages/rule-engine/          rule format, evaluation and trace replay, used by the interposer
-packages/trace-schema/         trace event format shared by the interposer and the agent
-demos/                         one directory per demo, each its own package
-rules/                         the interposer's rules, one JSON file per rule
-traces/                        session traces written at runtime, one directory per session (ignored)
+apps/agent/                the ReAct agent hindsight protects; all its tools go through the interposer
+apps/interposer/           MCP gateway between the agent and its tool servers
+apps/launcher/             runs the agent once under a hindsight session registered with the interposer
+apps/mcp-servers/          one directory per MCP tool server, each its own project (not members)
+packages/hindsight-core/   code shared by the apps and demos (imported as `hindsight`)
+packages/provenance/       value-matching provenance index, used by the interposer (and replay)
+packages/rule-engine/      rule format, evaluation and trace replay, used by the interposer
+packages/trace-schema/     trace event format shared by the interposer and the agent
+demos/                     one directory per demo, each its own package
+rules/                     the interposer's rules, one JSON file per rule
+traces/                    session traces written at runtime, one directory per session (ignored)
 ```
 
 `apps/agent`, `apps/interposer` and `apps/launcher` are workspace members, listed by name in the
@@ -106,11 +105,6 @@ and each needs its own one-time setup:
 ```bash
 uv sync --project apps/mcp-servers/math
 uv sync --project apps/mcp-servers/weather
-uv sync --project apps/mcp-servers/email
-uv sync --project apps/mcp-servers/web
-uv sync --project apps/mcp-servers/drive
-uv sync --project apps/mcp-servers/chat
-uv sync --project apps/mcp-servers/calendar
 ```
 
 They use different transports, which is what decides whether you start them by hand:
@@ -163,6 +157,19 @@ start. Add each new internal server to `SERVERS` in the script. To start one ser
 ```bash
 uv run --project apps/mcp-servers/weather weather-server   # Ctrl-C to quit
 ```
+
+### Public MCP tools
+
+`apps/mcp-servers/public-bridge` is the framework for connecting selected third-party MCP tools,
+configured for the personal workspace domain (Google Drive, Google Calendar, and Gmail).
+Each bridge exposes a loopback-only Streamable HTTP endpoint for the interposer and a local
+control endpoint for orchestrator session setup and cleanup. The checked-in `public_servers.toml`
+defines personal workspace servers along with an offline reference mock server. See the bridge
+README (`apps/mcp-servers/public-bridge/README.md`) for configuration and launcher commands.
+
+The bridge's sandbox and effect log are session-scoped. Stateful upstream tools must be
+configured to store their data in that sandbox for their own state to be reset between runs. Keep
+the agent's MCP configuration pointed only at the interposer's session URL.
 
 Only one process can hold port 8001; if the server fails with `error while attempting to bind`,
 another copy is already running.
